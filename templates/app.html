@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="manifest" href="/u/{{ token }}/manifest.webmanifest">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{ site_name }}">
+<title>{{ site_name }}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23FFD25A' stroke='%2314304A' stroke-width='2' d='M4 6h24a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H14l-7 6v-6H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body data-token="{{ token }}" data-site="{{ site_name }}" data-max-upload="{{ max_upload_mb }}">
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></symbol>
+  <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></symbol>
+  <symbol id="i-check2" viewBox="0 0 24 24"><path d="M2 13l4 4L16 7M10 15l2 2L22 7"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M7 21h13M5.5 13.5l8-8a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 19.5H8.5l-3-3a2 2 0 0 1 0-3z"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+</svg>
+
+<div class="shell">
+  <header class="topbar">
+    <button type="button" id="backBtn" class="btn" hidden>
+      <svg class="icon"><use href="#i-back"/></svg><span>Zurück</span>
+    </button>
+    <div class="heading">
+      <h1 id="title">{{ site_name }}</h1>
+      <p id="subtitle" class="subtitle" hidden></p>
+    </div>
+    <div class="fontsize" role="group" aria-label="Schriftgröße">
+      <button type="button" id="fontDown" aria-label="Schrift kleiner">A<small>−</small></button>
+      <button type="button" id="fontUp" aria-label="Schrift größer">A<small>+</small></button>
+    </div>
+  </header>
+
+  <div id="netBanner" class="banner" role="status" hidden>
+    Keine Verbindung zum Server. Geschriebenes bleibt als Entwurf erhalten.
+  </div>
+
+  <main class="main">
+    <section id="homeView" class="home">
+      <h2 id="hello">Einen Moment bitte …</h2>
+      <p id="homeSub" class="home-sub"></p>
+      <ul id="channelList" class="channel-list"></ul>
+      <section id="devicePanel" class="device" aria-labelledby="deviceTitle" hidden>
+        <h3 id="deviceTitle">Dieses Gerät</h3>
+        <div id="deviceList"></div>
+      </section>
+    </section>
+
+    <section id="chatView" class="chat" hidden>
+      <div id="messages" class="messages" tabindex="-1">
+        <button type="button" id="olderBtn" class="btn btn-small older" hidden>Ältere Nachrichten anzeigen</button>
+        <div id="msgList" class="msg-list" aria-live="polite"></div>
+        <p id="emptyNote" class="empty" hidden>Hier ist noch nichts geschrieben.<br>Schreibe die erste Nachricht!</p>
+      </div>
+      <button type="button" id="newBtn" class="new-pill" hidden>
+        <svg class="icon"><use href="#i-down"/></svg><span>Neue Nachricht</span>
+      </button>
+
+      <form id="composer" class="composer" autocomplete="off">
+        <div id="queued" class="queued" hidden>
+          <span>Noch nicht gesendet. Die Nachricht wird automatisch gesendet, sobald die Verbindung wieder da ist.</span>
+          <button type="button" id="queuedCancel" class="btn btn-small">Abbrechen</button>
+        </div>
+        <div id="chips" class="chips" hidden></div>
+        <label for="text" class="visually-hidden">Deine Nachricht</label>
+        <textarea id="text" rows="1" maxlength="5000" placeholder="Nachricht schreiben …"></textarea>
+        <p id="draftStatus" class="draft-status" role="status" aria-live="polite"></p>
+        <div id="recBar" class="recbar" role="status" hidden>
+          <span class="rec-dot" aria-hidden="true"></span>
+          <span class="rec-text">Aufnahme läuft … <strong id="recTime">0:00</strong></span>
+          <button type="button" id="recStop" class="btn btn-small btn-primary">Fertig</button>
+          <button type="button" id="recCancel" class="btn btn-small">Verwerfen</button>
+        </div>
+        <div class="composer-row">
+          <div class="tools">
+            <button type="button" id="micBtn" class="tool mic" aria-pressed="false">
+              <svg class="icon" id="micIcon"><use href="#i-mic"/></svg><span id="micLabel">Diktieren</span>
+            </button>
+            <button type="button" id="voiceBtn" class="tool voice" hidden>
+              <svg class="icon"><use href="#i-rec"/></svg><span>Aufnehmen</span>
+            </button>
+            <button type="button" id="drawBtn" class="tool draw-btn" hidden>
+              <svg class="icon"><use href="#i-pen"/></svg><span>Zeichnen</span>
+            </button>
+            <button type="button" id="photoBtn" class="tool">
+              <svg class="icon"><use href="#i-photo"/></svg><span>Foto</span>
+            </button>
+            <button type="button" id="fileBtn" class="tool">
+              <svg class="icon"><use href="#i-clip"/></svg><span>Datei</span>
+            </button>
+          </div>
+          <button type="submit" id="sendBtn" class="send">
+            <svg class="icon"><use href="#i-send"/></svg><span id="sendLabel">Senden</span>
+          </button>
+        </div>
+        <input type="file" id="photoInput" accept="image/*" multiple hidden>
+        <input type="file" id="fileInput" multiple hidden>
+      </form>
+    </section>
+  </main>
+
+  <div id="drawPanel" class="draw" role="dialog" aria-modal="true" aria-label="Zeichnen" hidden>
+    <div class="draw-top">
+      <button type="button" id="drawCancel" class="btn"><svg class="icon"><use href="#i-x"/></svg><span>Abbrechen</span></button>
+      <strong class="draw-title">Zeichnen</strong>
+      <button type="button" id="drawDone" class="btn btn-primary"><svg class="icon"><use href="#i-check"/></svg><span>Fertig</span></button>
+    </div>
+    <div id="drawArea" class="draw-area"><canvas id="drawCanvas" aria-label="Zeichenfläche"></canvas></div>
+    <div class="draw-tools">
+      <div id="drawColors" class="swatches" role="radiogroup" aria-label="Farbe"></div>
+      <div class="draw-row">
+        <div id="drawSizes" class="sizes" role="radiogroup" aria-label="Strichstärke">
+          <button type="button" class="size" data-size="s" role="radio" aria-label="Dünn"><i></i></button>
+          <button type="button" class="size" data-size="m" role="radio" aria-label="Mittel"><i></i></button>
+          <button type="button" class="size" data-size="l" role="radio" aria-label="Dick"><i></i></button>
+        </div>
+        <button type="button" id="drawEraser" class="chip-tool" aria-pressed="false"><svg class="icon"><use href="#i-eraser"/></svg><span>Radierer</span></button>
+        <button type="button" id="drawUndo" class="chip-tool"><svg class="icon"><use href="#i-undo"/></svg><span>Rückgängig</span></button>
+        <button type="button" id="drawClear" class="chip-tool"><svg class="icon"><use href="#i-trash"/></svg><span>Löschen</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div id="lightbox" class="lightbox" hidden>
+    <img id="lbImg" alt="Vergrößertes Foto">
+    <div class="lb-actions">
+      <a id="lbDownload" class="btn" href="#" download>
+        <svg class="icon"><use href="#i-download"/></svg><span>Speichern</span>
+      </a>
+      <button type="button" id="lbClose" class="btn">
+        <svg class="icon"><use href="#i-x"/></svg><span>Schließen</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

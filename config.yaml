@@ -1,0 +1,95 @@
+# Familien-Chat – Konfiguration
+# Nach Änderungen die Anwendung neu starten.
+
+site_name: "Familien-Chat"
+
+# Öffentliche Adresse der Seite (wird in den E-Mail-Links verwendet, ohne / am Ende)
+base_url: "http://localhost:5000"
+
+# Hier liegen Datenbank und hochgeladene Dateien
+data_dir: "data"
+
+# Größte erlaubte Datei in Megabyte
+max_upload_mb: 25
+
+# Nach einer E-Mail gibt es für denselben Chat frühestens nach dieser Zeit eine weitere,
+# solange die Person den Chat nicht geöffnet hat
+notify_cooldown_minutes: 15
+
+# Soll der Anfang der Nachricht in E-Mail und Push-Nachricht stehen? (false = nur "Neue Nachricht")
+notify_include_preview: true
+
+# Funktionen einzeln ein- oder ausschalten
+features:
+  voice_messages: true    # Sprachnachrichten aufnehmen und abspielen
+  drawing: true           # Zeichnen: kleine Bilder malen und senden
+  read_aloud: true        # "Vorlesen"-Knopf an Nachrichten
+  read_receipts: true     # "Gesendet / Zugestellt / Gelesen" unter eigenen Nachrichten
+  web_push: true          # Benachrichtigungen aufs Handy (braucht HTTPS und: pip install pywebpush)
+
+push:
+  # Kontaktadresse für die Push-Dienste der Browser-Hersteller (mailto: oder https://)
+  contact: "mailto:admin@example.org"
+  # true: Wer Push auf mindestens einem Gerät empfängt, bekommt für diese Nachricht keine E-Mail.
+  # Klappt der Push nicht, wird trotzdem die E-Mail geschickt.
+  skip_email_when_push: true
+
+# Automatisches Aufräumen (läuft im Hintergrund, 0 = diese Regel ausschalten)
+cleanup:
+  enabled: true
+  delete_files_after_days: 365   # Fotos, Dateien und Sprachnachrichten löschen, die älter sind. Der Text bleibt, im Chat steht ein Hinweis.
+  pending_upload_days: 14        # Hochgeladene, aber nie gesendete Dateien löschen
+  draft_days: 90                 # Alte Entwürfe löschen
+  interval_hours: 24             # Wie oft aufgeräumt wird
+
+# E-Mail-Versand. Ist "host" leer, werden E-Mails nur im Terminal angezeigt (zum Testen).
+# Das Passwort kann auch über die Umgebungsvariable CHAT_SMTP_PASSWORD gesetzt werden.
+smtp:
+  host: ""
+  port: 587
+  starttls: true      # Port 587
+  ssl: false          # true für Port 465
+  user: ""
+  password: ""
+  from: "Familien-Chat <chat@example.org>"
+
+# Personen. Der "token" ist der geheime Zugangslink: {base_url}/u/<token>
+# Optional pro Person: "notify: false" schaltet die E-Mail-Benachrichtigung aus
+# (ohne Angabe oder mit "notify: true" ist sie an, sofern eine E-Mail-Adresse eingetragen ist).
+# Ebenso "push: false" für Push-Nachrichten aufs Handy.
+# Neuen Token erzeugen:  python app.py token      Alle Links anzeigen:  python app.py links
+users:
+  oma:
+    name: "Oma Ingrid"
+    email: "oma@example.org"
+    token: "nW8I56G6DWEeuoc3BuabytkT9JmKb8Sz"
+  opa:
+    name: "Opa Karl"
+    email: "opa@example.org"
+    notify: false      # Opa bekommt keine E-Mails, nutzt den Chat aber weiter
+    token: "4sVRz5VX8Wy4CV5RzHzg0pZpFTGiKdX4"
+  mama:
+    name: "Mama"
+    email: "mama@example.org"
+    token: "A3gZKzAQboS3A8Tep3q6VUtyQsWUXohm"
+  lena:
+    name: "Lena"
+    email: "lena@example.org"
+    token: "aWqKLDqgOf40Z05h-1NiYlSExtazhDFF"
+    color: "#7B4AA8"   # optional: Farbe des Kreises mit dem Anfangsbuchstaben
+  tom:
+    name: "Tom"
+    email: ""          # leer = keine E-Mail-Benachrichtigung
+    token: "xRv7YGScn7_1Ne3BfYUQLasNO1fO2Kgh"
+
+# Chats. Jeder Chat hat mindestens 2 Teilnehmer.
+channels:
+  familie:
+    name: "Die ganze Familie"
+    participants: [oma, opa, mama, lena, tom]
+  oma-lena:
+    name: "Oma und Lena"
+    participants: [oma, lena]
+  opa-tom:
+    name: "Opa und Tom"
+    participants: [opa, tom]
