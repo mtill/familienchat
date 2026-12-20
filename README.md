@@ -49,7 +49,8 @@ Switch it off with `features.drawing: false`.
 - The page ships a manifest and icons. On the home screen of the chat there is a panel "Dieses Gerät" that offers
   *Als App installieren* (Chrome/Edge/Android) or explains the "Zum Home-Bildschirm" steps (iPhone/iPad).
 - Push needs **HTTPS** (except on `localhost`). On iPhone/iPad it only works after the app was added to the home screen (iOS 16.4+).
-- Each person switches push on per device with one button. Keys (VAPID) are created automatically in `data/vapid_private.pem`; back this file up,
+- Each person switches push on per device with one button. There is deliberately no switch-off button in the app (so nobody turns it off by accident);
+  to stop it on a device, use the browser or phone settings (site permissions / notifications), or set `push: false` for that person in `config.yaml`. Keys (VAPID) are created automatically in `data/vapid_private.pem`; back this file up,
   otherwise all devices have to subscribe again.
 - Push is sent for every message; nothing is shown while the chat is open and visible. With `push.skip_email_when_push: true`
   people whose device accepted the push do not get an additional e-mail; if push fails, the e-mail is sent as before.

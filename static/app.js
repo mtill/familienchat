@@ -286,20 +286,6 @@
     refreshPush();
   }
 
-  async function disablePush() {
-    try {
-      const sub = await swReg.pushManager.getSubscription();
-      if (sub) {
-        await api('POST', '/push/unsubscribe', { endpoint: sub.endpoint }).catch(() => {});
-        await sub.unsubscribe();
-      }
-      toast('Benachrichtigungen sind ausgeschaltet.');
-    } catch (e) {
-      toast('Das hat nicht geklappt. Bitte versuche es noch einmal.');
-    }
-    refreshPush();
-  }
-
   async function installApp() {
     const ev = state.installPrompt;
     if (!ev) return;
@@ -355,7 +341,7 @@
       if (state.push.permission === 'denied') {
         rows.push(deviceRow('Benachrichtigungen sind in den Einstellungen deines Browsers gesperrt. Erlaube sie dort, um sie einzuschalten.'));
       } else if (state.push.subscribed) {
-        rows.push(deviceRow('Benachrichtigungen sind auf diesem Gerät eingeschaltet.', [['Ausschalten', 'btn-small', disablePush]]));
+        rows.push(deviceRow('Benachrichtigungen sind auf diesem Gerät eingeschaltet.'));
       } else {
         rows.push(deviceRow('Lass dich auf diesem Gerät melden, wenn eine neue Nachricht kommt.',
           [['Benachrichtigungen einschalten', 'btn-primary', enablePush, 'bell']]));
