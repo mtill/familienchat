@@ -38,11 +38,26 @@ features:
 
 Per person: `notify: false` (no e-mails), `push: false` (no push), empty `email` (no e-mails).
 
+## Small screens
+
+On phones the header is a single slim line (back button, chat name, text-size buttons). While you write, the chat history folds into
+one line showing the last message ("Lena: …", with "2 neue" if something arrives); the text field fills the screen.
+Tap the bar ("Verlauf") to see the history again. This applies to screens narrower than 640 px and to phones held sideways;
+on desktop the history always stays visible.
+
 ## Drawing
 
 The "Zeichnen" button opens a full-screen canvas (8 colours, 3 pen sizes, eraser, undo, clear). With "Fertig" the picture is
 attached as `Zeichnung.png` to the message draft like any photo; it can be combined with text. Works with finger, pen and mouse.
 Switch it off with `features.drawing: false`.
+
+## Photos and camera
+
+"Foto" asks *Neues Foto aufnehmen* or *Aus der Galerie wählen*. The camera is its own full-screen view with live picture, shutter button,
+camera switch (front/back, only shown if the device has two cameras) and a preview with *Nochmal* / *Foto verwenden*; the photo is attached
+to the draft like any other. The camera is released as soon as the photo is taken, the view is closed or the page is hidden.
+If the browser cannot access the camera (page not on HTTPS, permission denied, no camera found, camera busy), the phone's own camera app is
+used instead (`<input type="file" capture>`): directly if the browser has no camera API, otherwise after one tap on *Kamera-App öffnen*.
 
 ## Web app and push notifications
 

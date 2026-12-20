@@ -14,7 +14,9 @@
     'sendBtn', 'sendLabel', 'draftStatus', 'photoInput', 'fileInput', 'toast', 'lightbox',
     'lbImg', 'lbDownload', 'lbClose', 'fontDown', 'fontUp', 'recBar', 'recTime', 'recStop',
     'recCancel', 'devicePanel', 'deviceList', 'drawBtn', 'drawPanel', 'drawArea', 'drawCanvas', 'drawColors',
-    'drawSizes', 'drawEraser', 'drawUndo', 'drawClear', 'drawCancel', 'drawDone',
+    'photoChoice', 'choiceCamera', 'choiceGallery', 'choiceCancel', 'cameraInput', 'camPanel', 'camVideo', 'camPreview',
+    'camMsg', 'camCancel', 'camSwitch', 'camShutter', 'camRetake', 'camUse', 'camApp',
+    'historyBar', 'hbWho', 'hbText', 'hbNew', 'drawSizes', 'drawEraser', 'drawUndo', 'drawClear', 'drawCancel', 'drawDone',
   ].forEach((id) => { els[id] = document.getElementById(id); });
 
   const state = {
@@ -27,7 +29,7 @@
     draft: null, typed: false, syncTimer: null,
     uploads: [], sending: false,
     listening: false, recognition: null,
-    recording: null,
+    recording: null, focusMode: false, hbNew: 0,
     push: { supported: false, subscribed: false, permission: 'default' },
     installPrompt: null,
   };
@@ -340,9 +342,7 @@
     if (f.web_push && state.push.supported) {
       if (state.push.permission === 'denied') {
         rows.push(deviceRow('Benachrichtigungen sind in den Einstellungen deines Browsers gesperrt. Erlaube sie dort, um sie einzuschalten.'));
-      } else if (state.push.subscribed) {
-        rows.push(deviceRow('Benachrichtigungen sind auf diesem Gerät eingeschaltet.'));
-      } else {
+      } else if (!state.push.subscribed) {
         rows.push(deviceRow('Lass dich auf diesem Gerät melden, wenn eine neue Nachricht kommt.',
           [['Benachrichtigungen einschalten', 'btn-primary', enablePush, 'bell']]));
       }
@@ -383,6 +383,7 @@
     state.messages = []; state.lastId = 0; state.lastDay = '';
     state.hasMore = false; state.loaded = false; state.stick = true;
     state.unseen = false; state.readSent = 0; state.receipts = {};
+    setFocusMode(false);
     state.others = ch.participants.filter((p) => p !== state.me.id);
 
     els.homeView.hidden = true;
@@ -408,6 +409,7 @@
     cancelRecording();
     closeDrawing();
     stopSpeaking();
+    setFocusMode(false);
     state.uploads.forEach((u) => { try { if (u.xhr) u.xhr.abort(); } catch (e) { /* ignore */ } });
     state.uploads = [];
     clearTimeout(state.syncTimer);
@@ -590,6 +592,44 @@
 
   const scrollToBottom = () => { els.messages.scrollTop = els.messages.scrollHeight; };
 
+  /* Small displays: while writing, the history folds into one slim bar so the text field gets the room. */
+  const compactMQ = window.matchMedia('(max-width: 639px), (max-height: 520px)');
+
+  function updateHistoryBar() {
+    const last = state.messages[state.messages.length - 1];
+    if (!last) {
+      els.hbWho.textContent = '';
+      els.hbText.textContent = 'Noch keine Nachrichten';
+    } else {
+      const a = last.attachments[0];
+      const what = (last.text || '').replace(/\s+/g, ' ').trim()
+        || (a ? (a.audio ? 'Sprachnachricht' : (a.image ? 'Foto' : 'Datei')) : '');
+      els.hbWho.textContent = `${last.sender === state.me.id ? 'Du' : firstName(nameOf(last.sender))}:`;
+      els.hbText.textContent = what;
+    }
+    els.hbNew.hidden = state.hbNew === 0;
+    els.hbNew.textContent = state.hbNew === 1 ? '1 neue' : `${state.hbNew} neue`;
+    els.historyBar.setAttribute('aria-label', state.hbNew ? `Verlauf anzeigen, ${els.hbNew.textContent}` : 'Verlauf anzeigen');
+  }
+
+  function setFocusMode(on) {
+    if (on && !compactMQ.matches) return;
+    if (state.focusMode === on) return;
+    state.focusMode = on;
+    state.hbNew = 0;
+    els.chatView.classList.toggle('focus-input', on);
+    els.historyBar.hidden = !on;
+    els.historyBar.setAttribute('aria-expanded', String(!on));
+    if (on) {
+      updateHistoryBar();
+    } else {
+      scrollToBottom();
+      state.stick = true;
+      els.newBtn.hidden = true;
+      markRead();
+    }
+  }
+
   els.messages.addEventListener('scroll', () => {
     const m = els.messages;
     state.stick = m.scrollHeight - m.scrollTop - m.clientHeight < 100;
@@ -660,6 +700,11 @@
   function onNewMessages(list) {
     const wasStick = state.stick;
     if (!appendMessages(list)) return;
+    if (state.focusMode) {                      // history is folded: only update the slim bar
+      state.hbNew += list.filter((m) => m.sender !== state.me.id).length;
+      updateHistoryBar();
+      return;
+    }
     if (wasStick) {
       scrollToBottom();
       markRead();
@@ -671,7 +716,7 @@
 
   function markRead() {
     const ch = state.current;
-    if (!ch || document.hidden || state.lastId <= state.readSent) return;
+    if (!ch || document.hidden || state.focusMode || state.lastId <= state.readSent) return;
     const id = state.lastId;
     state.readSent = id;
     api('POST', `/channels/${ch.id}/read`, { last_id: id }).catch(() => { state.readSent = 0; });
@@ -805,6 +850,10 @@
     autosize();
     touchDraft();
   });
+  els.text.addEventListener('focus', () => setFocusMode(true));
+  els.historyBar.addEventListener('click', () => { els.text.blur(); setFocusMode(false); });
+  const onCompactChange = (e) => { if (!e.matches) setFocusMode(false); };
+  if (compactMQ.addEventListener) compactMQ.addEventListener('change', onCompactChange); else compactMQ.addListener(onCompactChange);
   els.text.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendNow(); }
   });
@@ -966,9 +1015,8 @@
     xhr.send(form);
   }
 
-  els.photoBtn.addEventListener('click', () => els.photoInput.click());
   els.fileBtn.addEventListener('click', () => els.fileInput.click());
-  [els.photoInput, els.fileInput].forEach((inp) => inp.addEventListener('change', () => {
+  [els.photoInput, els.cameraInput, els.fileInput].forEach((inp) => inp.addEventListener('change', () => {
     addFiles(inp.files);
     inp.value = '';
   }));
@@ -1182,6 +1230,183 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); draw.strokes.pop(); redrawAll(); }
   });
 
+  /* ------------------------------------------------------------ photo: choice and camera */
+  // "Foto" asks: take a new photo (own camera view) or pick from the gallery.
+  // Without browser access to the camera (no HTTPS, no permission, no device) the phone's own camera app is used instead.
+  const cam = { open: false, stream: null, facing: 'environment', blob: null, url: '', token: 0, resume: false };
+  const canLiveCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext);
+
+  function openPhotoChoice() {
+    if (!state.current || !state.draft || state.recording) return;
+    els.photoChoice.hidden = false;
+    els.choiceCamera.focus();
+  }
+  function closePhotoChoice() {
+    if (els.photoChoice.hidden) return;
+    els.photoChoice.hidden = true;
+    els.photoBtn.focus();
+  }
+
+  function setCamMode(mode, msg) {
+    els.camPanel.dataset.mode = mode;
+    els.camMsg.textContent = msg || '';
+    els.camShutter.disabled = mode !== 'live';
+  }
+
+  function stopCamStream() {
+    const s = cam.stream;
+    cam.stream = null;
+    if (s) s.getTracks().forEach((t) => { t.onended = null; try { t.stop(); } catch (e) { /* ignore */ } });
+    els.camVideo.srcObject = null;
+  }
+
+  function clearCamShot() {
+    if (cam.url) URL.revokeObjectURL(cam.url);
+    cam.url = ''; cam.blob = null;
+    els.camPreview.removeAttribute('src');
+  }
+
+  function camErrorText(e) {
+    const n = e && e.name;
+    let why = 'Die Kamera konnte nicht gestartet werden.';
+    if (n === 'NotAllowedError' || n === 'SecurityError') why = 'Der Zugriff auf die Kamera ist nicht erlaubt.';
+    else if (n === 'NotFoundError' || n === 'OverconstrainedError') why = 'Es wurde keine Kamera gefunden.';
+    else if (n === 'NotReadableError' || n === 'AbortError') why = 'Die Kamera wird gerade von etwas anderem benutzt.';
+    return `${why} Tippe unten auf den Knopf, dann öffnet sich stattdessen die Kamera deines Handys.`;
+  }
+
+  async function startCamera() {
+    const my = ++cam.token;
+    stopCamStream();
+    clearCamShot();
+    setCamMode('loading', 'Kamera wird gestartet …');
+    let stream;
+    try {
+      const md = navigator.mediaDevices;
+      try {
+        stream = await md.getUserMedia({
+          video: { facingMode: { ideal: cam.facing }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false,
+        });
+      } catch (e) {
+        if (!e || e.name !== 'OverconstrainedError') throw e;
+        stream = await md.getUserMedia({ video: true, audio: false });
+      }
+    } catch (e) {
+      if (my !== cam.token || !cam.open) return;
+      setCamMode('error', camErrorText(e));
+      els.camApp.focus();
+      return;
+    }
+    if (my !== cam.token || !cam.open) { stream.getTracks().forEach((t) => t.stop()); return; }
+    cam.stream = stream;
+    const track = stream.getVideoTracks()[0];
+    const st = (track && track.getSettings && track.getSettings()) || {};
+    if (st.facingMode) cam.facing = st.facingMode;
+    els.camVideo.classList.toggle('mirror', cam.facing === 'user');   // selfie view is mirrored, the saved photo is not
+    els.camVideo.srcObject = stream;
+    try { await els.camVideo.play(); } catch (e) { /* autoplay attribute does the job */ }
+    if (my !== cam.token || !cam.open) return;
+    if (track) {
+      track.onended = () => {
+        if (cam.stream !== stream || !cam.open) return;
+        stopCamStream();
+        setCamMode('error', 'Die Kamera wurde unterbrochen. Tippe unten auf den Knopf, dann öffnet sich stattdessen die Kamera deines Handys.');
+      };
+    }
+    setCamMode('live');
+    els.camShutter.focus();
+    navigator.mediaDevices.enumerateDevices()
+      .then((list) => { if (cam.open) els.camSwitch.hidden = list.filter((d) => d.kind === 'videoinput').length < 2; })
+      .catch(() => {});
+  }
+
+  function openCamera() {
+    if (cam.open || !state.current || !state.draft || state.recording) return;
+    stopDictation();
+    cam.open = true; cam.resume = false;
+    els.camSwitch.hidden = true;
+    els.camPanel.hidden = false;
+    startCamera();
+  }
+
+  function closeCamera() {
+    if (!cam.open) return;
+    cam.open = false; cam.resume = false; cam.token++;
+    stopCamStream();
+    clearCamShot();
+    els.camPanel.hidden = true;
+    els.camVideo.classList.remove('mirror');
+  }
+
+  async function takeCamPhoto() {
+    const v = els.camVideo;
+    if (!cam.stream || !v.videoWidth || !v.videoHeight) return;
+    const k = Math.min(1, 2560 / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * k);
+    c.height = Math.round(v.videoHeight * k);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+    if (!cam.open || !cam.stream) return;
+    if (!blob) { els.camMsg.textContent = 'Das Foto konnte nicht gespeichert werden. Bitte noch einmal versuchen.'; return; }
+    stopCamStream();                       // camera (and its light) off while looking at the result
+    clearCamShot();
+    cam.blob = blob;
+    cam.url = URL.createObjectURL(blob);
+    els.camPreview.src = cam.url;
+    setCamMode('review');
+    els.camUse.focus();
+  }
+
+  function useCamPhoto() {
+    const blob = cam.blob;
+    if (!blob) return;
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    const name = `Foto-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.jpg`;
+    closeCamera();
+    addFiles([new File([blob], name, { type: 'image/jpeg' })]);
+  }
+
+  function switchCamera() {
+    cam.facing = cam.facing === 'user' ? 'environment' : 'user';
+    startCamera();
+  }
+
+  els.photoBtn.addEventListener('click', openPhotoChoice);
+  els.choiceCancel.addEventListener('click', closePhotoChoice);
+  els.photoChoice.addEventListener('click', (e) => { if (e.target === els.photoChoice) closePhotoChoice(); });
+  els.choiceGallery.addEventListener('click', () => {
+    els.photoChoice.hidden = true;
+    els.photoInput.click();
+  });
+  els.choiceCamera.addEventListener('click', () => {
+    els.photoChoice.hidden = true;
+    if (canLiveCamera) openCamera();
+    else els.cameraInput.click();          // no browser camera access: the phone's camera app takes the photo
+  });
+  els.camApp.addEventListener('click', () => { closeCamera(); els.cameraInput.click(); });
+  els.camCancel.addEventListener('click', () => { closeCamera(); els.photoBtn.focus(); });
+  els.camShutter.addEventListener('click', takeCamPhoto);
+  els.camSwitch.addEventListener('click', switchCamera);
+  els.camRetake.addEventListener('click', startCamera);
+  els.camUse.addEventListener('click', useCamPhoto);
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (cam.open) { closeCamera(); els.photoBtn.focus(); } else closePhotoChoice();
+  });
+  // Release the camera when the page is hidden, take it up again when the person comes back.
+  document.addEventListener('visibilitychange', () => {
+    if (!cam.open) return;
+    const mode = els.camPanel.dataset.mode;
+    if (document.hidden) {
+      if (mode === 'live' || mode === 'loading') { cam.resume = true; cam.token++; stopCamStream(); }
+    } else if (cam.resume) {
+      cam.resume = false;
+      startCamera();
+    }
+  });
+  window.addEventListener('pagehide', stopCamStream);
+
   /* ------------------------------------------------------------ speech to text (dictation) */
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -1297,7 +1522,7 @@
         state.draft = emptyDraft();
         state.typed = false;
         applyDraftToUI();
-        if (appendMessages([res.message])) { scrollToBottom(); state.stick = true; markRead(); }
+        if (appendMessages([res.message])) { scrollToBottom(); state.stick = true; markRead(); updateHistoryBar(); }
         els.text.focus();
       }
     } catch (e) {

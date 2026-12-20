@@ -74,9 +74,30 @@ def whole(d, key, default):
     return n
 
 
+def section(cfg, name):
+    value = cfg.get(name) or {}
+    if not isinstance(value, dict):
+        raise SystemExit(f"config.yaml: '{name}' must be a block of indented 'key: value' lines, not a single value.")
+    return value
+
+
 def load_config(path):
-    with open(path, encoding="utf-8") as fh:
-        cfg = yaml.safe_load(fh) or {}
+    try:
+        with open(path, encoding="utf-8") as fh:
+            cfg = yaml.safe_load(fh)
+    except FileNotFoundError:
+        raise SystemExit(f"Config file not found: {path}")
+    except IsADirectoryError:
+        raise SystemExit(f"{path} is a folder, not a file. Is the path in the volume mount correct?")
+    except yaml.YAMLError as exc:
+        raise SystemExit(f"{path} is not valid YAML: {exc}")
+    if cfg is None:
+        cfg = {}
+    if not isinstance(cfg, dict):
+        raise SystemExit(
+            f"{path} does not contain settings in the form 'name: value' (found plain {type(cfg).__name__} instead). "
+            "Wrong file mounted, or the content was replaced? It must start like the supplied config.yaml (site_name: ..., users: ..., channels: ...)."
+        )
 
     cfg.setdefault("site_name", "Familien-Chat")
     cfg["base_url"] = str(cfg.get("base_url") or "http://localhost:5000").rstrip("/")
@@ -85,11 +106,11 @@ def load_config(path):
     cfg.setdefault("notify_cooldown_minutes", 15)
     # "email_include_preview" is the old name of this setting
     cfg["notify_include_preview"] = flag(cfg, "notify_include_preview", flag(cfg, "email_include_preview", True))
-    cfg["smtp"] = cfg.get("smtp") or {}
+    cfg["smtp"] = section(cfg, "smtp")
     if os.environ.get("CHAT_SMTP_PASSWORD"):
         cfg["smtp"]["password"] = os.environ["CHAT_SMTP_PASSWORD"]
 
-    feat = cfg.get("features") or {}
+    feat = section(cfg, "features")
     cfg["features"] = {
         "voice_messages": flag(feat, "voice_messages"),
         "drawing": flag(feat, "drawing"),
@@ -97,12 +118,12 @@ def load_config(path):
         "read_receipts": flag(feat, "read_receipts"),
         "web_push": flag(feat, "web_push"),
     }
-    push = cfg.get("push") or {}
+    push = section(cfg, "push")
     cfg["push"] = {
         "contact": str(push.get("contact") or "mailto:admin@example.org"),
         "skip_email_when_push": flag(push, "skip_email_when_push"),
     }
-    cl = cfg.get("cleanup") or {}
+    cl = section(cfg, "cleanup")
     cfg["cleanup"] = {
         "enabled": flag(cl, "enabled"),
         "delete_files_after_days": whole(cl, "delete_files_after_days", 365),
@@ -111,7 +132,7 @@ def load_config(path):
         "interval_hours": max(1, whole(cl, "interval_hours", 24)),
     }
 
-    users = cfg.get("users") or {}
+    users = section(cfg, "users")
     if not users:
         raise SystemExit("config.yaml: 'users' is missing or empty.")
     seen_tokens = set()
@@ -119,6 +140,8 @@ def load_config(path):
         if not ID_RE.match(str(uid)):
             raise SystemExit(f"config.yaml: user id '{uid}' may only contain letters, digits, - and _.")
         u = users[uid] = u or {}
+        if not isinstance(u, dict):
+            raise SystemExit(f"config.yaml: user '{uid}' must be a block of indented 'key: value' lines (name, email, token).")
         token = str(u.get("token", ""))
         if not TOKEN_RE.match(token):
             raise SystemExit(
@@ -135,13 +158,15 @@ def load_config(path):
         u["push"] = flag(u, "push")      # push: false switches push messages off for this user
         u.setdefault("color", AVATAR_COLORS[i % len(AVATAR_COLORS)])
 
-    channels = cfg.get("channels") or {}
+    channels = section(cfg, "channels")
     if not channels:
         raise SystemExit("config.yaml: 'channels' is missing or empty.")
     for cid, c in channels.items():
         if not ID_RE.match(str(cid)):
             raise SystemExit(f"config.yaml: channel id '{cid}' may only contain letters, digits, - and _.")
         c = channels[cid] = c or {}
+        if not isinstance(c, dict):
+            raise SystemExit(f"config.yaml: channel '{cid}' must be a block of indented 'key: value' lines (name, participants).")
         parts = list(dict.fromkeys(c.get("participants") or []))
         unknown = [p for p in parts if p not in users]
         if unknown:
@@ -983,17 +1008,6 @@ def api_push_subscribe(token):
         (uid, uid, MAX_PUSH_DEVICES),
     )
     d.commit()
-    return jsonify(ok=True)
-
-
-@app.post("/api/<token>/push/unsubscribe")
-def api_push_unsubscribe(token):
-    uid = auth()
-    endpoint = (request.get_json(silent=True) or {}).get("endpoint")
-    if isinstance(endpoint, str):
-        d = db()
-        d.execute("DELETE FROM push_subs WHERE endpoint=? AND user=?", (endpoint, uid))
-        d.commit()
     return jsonify(ok=True)
 
 

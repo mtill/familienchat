@@ -27,6 +27,7 @@
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
   <symbol id="i-retry" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></symbol>
   <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></symbol>
   <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
@@ -37,12 +38,13 @@
   <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M7 21h13M5.5 13.5l8-8a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 19.5H8.5l-3-3a2 2 0 0 1 0-3z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
 </svg>
 
 <div class="shell">
   <header class="topbar">
-    <button type="button" id="backBtn" class="btn" hidden>
+    <button type="button" id="backBtn" class="btn" aria-label="Zurück" hidden>
       <svg class="icon"><use href="#i-back"/></svg><span>Zurück</span>
     </button>
     <div class="heading">
@@ -78,6 +80,11 @@
       </div>
       <button type="button" id="newBtn" class="new-pill" hidden>
         <svg class="icon"><use href="#i-down"/></svg><span>Neue Nachricht</span>
+      </button>
+
+      <button type="button" id="historyBar" class="history-bar" aria-expanded="false" aria-label="Verlauf anzeigen" hidden>
+        <span class="hb-text"><strong id="hbWho"></strong> <span id="hbText"></span></span>
+        <span class="hb-action"><span id="hbNew" class="hb-new" hidden></span><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg><span>Verlauf</span></span>
       </button>
 
       <form id="composer" class="composer" autocomplete="off">
@@ -118,6 +125,7 @@
           </button>
         </div>
         <input type="file" id="photoInput" accept="image/*" multiple hidden>
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
         <input type="file" id="fileInput" multiple hidden>
       </form>
     </section>
@@ -141,6 +149,45 @@
         <button type="button" id="drawEraser" class="chip-tool" aria-pressed="false"><svg class="icon"><use href="#i-eraser"/></svg><span>Radierer</span></button>
         <button type="button" id="drawUndo" class="chip-tool"><svg class="icon"><use href="#i-undo"/></svg><span>Rückgängig</span></button>
         <button type="button" id="drawClear" class="chip-tool"><svg class="icon"><use href="#i-trash"/></svg><span>Löschen</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="photoChoice" class="choice" role="dialog" aria-modal="true" aria-labelledby="choiceTitle" hidden>
+    <div class="choice-sheet">
+      <strong id="choiceTitle" class="choice-title">Foto hinzufügen</strong>
+      <button type="button" id="choiceCamera" class="choice-btn">
+        <svg class="icon"><use href="#i-camera"/></svg><span>Neues Foto aufnehmen</span>
+      </button>
+      <button type="button" id="choiceGallery" class="choice-btn">
+        <svg class="icon"><use href="#i-photo"/></svg><span>Aus der Galerie wählen</span>
+      </button>
+      <button type="button" id="choiceCancel" class="btn">Abbrechen</button>
+    </div>
+  </div>
+
+  <div id="camPanel" class="cam" role="dialog" aria-modal="true" aria-label="Foto aufnehmen" data-mode="loading" hidden>
+    <div class="cam-top">
+      <button type="button" id="camCancel" class="btn"><svg class="icon"><use href="#i-x"/></svg><span>Abbrechen</span></button>
+      <strong class="cam-title">Foto aufnehmen</strong>
+    </div>
+    <div class="cam-stage">
+      <video id="camVideo" autoplay playsinline muted></video>
+      <img id="camPreview" alt="Vorschau des Fotos">
+      <p id="camMsg" class="cam-msg" role="status" aria-live="polite"></p>
+    </div>
+    <div class="cam-bar">
+      <div class="cam-live">
+        <button type="button" id="camSwitch" class="cam-side" hidden><svg class="icon"><use href="#i-retry"/></svg><span>Kamera wechseln</span></button>
+        <button type="button" id="camShutter" class="shutter" aria-label="Foto aufnehmen" disabled></button>
+        <span class="cam-gap" aria-hidden="true"></span>
+      </div>
+      <div class="cam-review">
+        <button type="button" id="camRetake" class="btn"><svg class="icon"><use href="#i-undo"/></svg><span>Nochmal</span></button>
+        <button type="button" id="camUse" class="btn btn-primary"><svg class="icon"><use href="#i-check"/></svg><span>Foto verwenden</span></button>
+      </div>
+      <div class="cam-error">
+        <button type="button" id="camApp" class="btn btn-primary"><svg class="icon"><use href="#i-camera"/></svg><span>Kamera-App öffnen</span></button>
       </div>
     </div>
   </div>
