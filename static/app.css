@@ -300,12 +300,14 @@ button { cursor: pointer; }
 .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
 .btn-primary:hover { background: var(--blue-dark); }
 
+/* Wide screens: the buttons take the width their text needs; "Senden" sits next to them if there is room,
+   otherwise it wraps to its own full-width row. */
 @media (min-width: 640px) {
-  .composer-row { flex-direction: row; align-items: stretch; }
-  .tools { flex: 3; }
-  .send { flex: 1; min-width: 9rem; }
-  .tool { flex-direction: row; gap: .4rem; font-size: clamp(.7rem, 3.2cqw, 1rem); min-height: 3.2rem; border-radius: 999px; }
+  .composer-row { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
+  .tools { flex: 1 1 auto; grid-auto-columns: auto; }
+  .send { flex: 1 1 9rem; min-width: 9rem; }
 }
+
 @media (max-height: 700px) {
   .subtitle { display: none; }
   .composer textarea { max-height: 20vh; }
@@ -491,7 +493,7 @@ body.plain { display: grid; place-items: center; padding: 1.5rem; height: auto; 
 
 /* Not enough room for all tool buttons in one row.
    5 buttons: 3 + 2 (three columns), 3 or 4 buttons and very little room: two columns. */
-@container (max-width: 21rem) {
+@container (max-width: 30rem) {
   .tools[data-count="5"] { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .tools[data-count="5"] .tool { grid-column: span 2; }
   .tools[data-count="5"] .tool.tail1, .tools[data-count="5"] .tool.tail2 { grid-column: span 3; }
@@ -502,10 +504,20 @@ body.plain { display: grid; place-items: center; padding: 1.5rem; height: auto; 
   .tools[data-count="3"] .tool.tail1, .tools[data-count="5"] .tool.tail1 { grid-column: 1 / -1; }
 }
 
+/* very wide row: pill-shaped buttons with the icon left of the label */
+@container (min-width: 50rem) {
+  .tool { flex-direction: row; gap: .4rem; font-size: 1rem; min-height: 3.2rem; padding: 0 1rem; border-radius: 999px; }
+}
+
 /* two-by-two tool buttons (little room): flat buttons, icon left of the label, so the composer stays small */
 @container (max-width: 16rem) {
-  .tool { flex-direction: row; gap: .35rem; min-height: 2.9rem; padding: 0 .3rem; font-size: clamp(.7rem, 3.4cqw, .85rem); }
-  .tool .icon { width: 1.2rem; height: 1.2rem; }
+  .tool { flex-direction: row; gap: .3rem; min-height: 2.9rem; padding: 0 .2rem; font-size: clamp(.62rem, 3.4cqw, .85rem); }
+  .tool .icon { width: 1rem; height: 1rem; }
+}
+
+/* extreme case (tiny screen + biggest text): the label alone is clear enough */
+@container (max-width: 11rem) {
+  .tool .icon { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
