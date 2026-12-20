@@ -106,10 +106,16 @@ def load_config(path):
     cfg.setdefault("notify_cooldown_minutes", 15)
     # "email_include_preview" is the old name of this setting
     cfg["notify_include_preview"] = flag(cfg, "notify_include_preview", flag(cfg, "email_include_preview", True))
-    # Title of chats with exactly 2 participants, from the viewer's point of view; empty = use the channel name
-    cfg["pair_chat_title"] = str(cfg.get("pair_chat_title") or "").strip()
-    if cfg["pair_chat_title"] and "{name}" not in cfg["pair_chat_title"]:
-        raise SystemExit("config.yaml: 'pair_chat_title' must contain {name}, e.g. \"Chat mit {name}\".")
+    # Automatic chat titles from the viewer's point of view. They are ON by default (key missing);
+    # an empty value switches the rule off, and a channel can set its own fixed "title".
+    def title_template(key, default, placeholder):
+        value = default if key not in cfg else ("" if cfg[key] in (None, False) else str(cfg[key]).strip())
+        if value and placeholder not in value:
+            raise SystemExit(f"config.yaml: '{key}' must contain {placeholder}, e.g. \"{default}\".")
+        return value
+
+    cfg["pair_chat_title"] = title_template("pair_chat_title", "Chat mit {name}", "{name}")      # exactly 2 people
+    cfg["group_chat_title"] = title_template("group_chat_title", "{names}", "{names}")          # 3 or more people
     cfg["smtp"] = section(cfg, "smtp")
     if os.environ.get("CHAT_SMTP_PASSWORD"):
         cfg["smtp"]["password"] = os.environ["CHAT_SMTP_PASSWORD"]
@@ -179,6 +185,7 @@ def load_config(path):
             raise SystemExit(f"config.yaml: channel '{cid}' needs at least 2 participants.")
         c["participants"] = parts
         c.setdefault("name", cid)
+        c["title"] = str(c.get("title") or "").strip()  # optional fixed title for everyone, overrides the automatic one
 
     data_dir = Path(cfg["data_dir"])
     if not data_dir.is_absolute():
@@ -437,13 +444,20 @@ def receipts_for(d, uid, cid, channel):
 
 
 def channel_title(channel, viewer_id):
-    """Name of a chat as shown to one person. With 'pair_chat_title' set, a chat of exactly two people
-    is titled after the other person (Tom sees "Chat mit Berta", Berta sees "Chat mit Tom")."""
-    template = CFG["pair_chat_title"]
+    """Name of a chat as shown to one person.
+    With 'pair_chat_title' set, a chat of exactly two people is titled after the other person
+    (Tom sees "Chat mit Berta", Berta sees "Chat mit Tom"). With 'group_chat_title' set, a chat of
+    three or more people lists the other participants (Tom sees "Berta, Lena")."""
     parts = channel["participants"]
-    if template and len(parts) == 2 and viewer_id in parts:
-        other = parts[1] if parts[0] == viewer_id else parts[0]
-        return template.replace("{name}", CFG["users"][other]["name"])
+    if channel["title"]:  # fixed title set for this channel in config.yaml
+        return channel["title"]
+    if viewer_id not in parts:
+        return channel["name"]
+    others = [CFG["users"][p]["name"] for p in parts if p != viewer_id]
+    if len(parts) == 2 and CFG["pair_chat_title"]:
+        return CFG["pair_chat_title"].replace("{name}", others[0])
+    if len(parts) > 2 and CFG["group_chat_title"]:
+        return CFG["group_chat_title"].replace("{names}", ", ".join(others))
     return channel["name"]
 
 
@@ -536,7 +550,7 @@ def notify_participants(d, cid, channel, sender_id, text, atts):
             else:
                 body = "Neue Nachricht"
             push_payload = {
-                "title": sender if len(channel["participants"]) == 2 else f"{sender} in „{channel['name']}“",
+                "title": sender if len(channel["participants"]) == 2 else f"{sender} in „{channel_title(channel, pid)}“",
                 "body": body,
                 "channel": cid,
                 "url": f"/u/{user['token']}#{cid}",

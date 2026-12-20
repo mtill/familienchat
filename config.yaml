@@ -19,10 +19,17 @@ notify_cooldown_minutes: 15
 # Soll der Anfang der Nachricht in E-Mail und Push-Nachricht stehen? (false = nur "Neue Nachricht")
 notify_include_preview: true
 
-# Titel für Chats mit genau 2 Personen: Jede Person sieht den Namen der anderen,
-# z. B. sieht Tom "Chat mit Berta" und Berta "Chat mit Tom". {name} wird ersetzt.
-# Leer lassen oder auskommentieren = der Chat-Name aus "channels" wird angezeigt.
+# Automatische Chat-Titel (jede Person sieht den Titel aus ihrer Sicht). Ohne diese Zeilen
+# sind die hier gezeigten Standardwerte aktiv.
+#
+# Chats mit genau 2 Personen: Tom sieht "Chat mit Berta", Berta sieht "Chat mit Tom".
+# {name} wird durch die andere Person ersetzt.
 pair_chat_title: "Chat mit {name}"
+# Chats mit 3 oder mehr Personen: {names} wird durch die anderen Teilnehmer ersetzt
+# (ohne die Person selbst, mit Komma getrennt), z. B. sieht Tom "Berta, Lena, Oma Ingrid".
+group_chat_title: "{names}"
+# Leer ("") = diese automatische Regel ausschalten, dann wird der "name" aus "channels" angezeigt.
+# Für einen einzelnen Chat kann bei "channels" ein eigener, fester "title" gesetzt werden.
 
 # Funktionen einzeln ein- oder ausschalten
 features:
@@ -88,9 +95,12 @@ users:
     token: "xRv7YGScn7_1Ne3BfYUQLasNO1fO2Kgh"
 
 # Chats. Jeder Chat hat mindestens 2 Teilnehmer.
+# "title" (optional): fester Titel für alle Teilnehmer, ersetzt den automatischen Titel (siehe oben).
+# "name" wird nur angezeigt, wenn es keinen "title" gibt und die automatischen Titel ausgeschaltet sind.
 channels:
   familie:
     name: "Die ganze Familie"
+    title: "Die ganze Familie"
     participants: [oma, opa, mama, lena, tom]
   oma-lena:
     name: "Oma und Lena"
