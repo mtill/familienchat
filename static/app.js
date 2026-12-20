@@ -436,19 +436,75 @@
     if (speakingBtn) setSpeaking(speakingBtn, false);
   }
 
+  /* --- voice choice: pick the best German voice the device offers --- */
+  let germanVoice = null;
+
+  function pickGermanVoice() {
+    const voices = window.speechSynthesis.getVoices()
+      .filter((v) => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('de'));
+    if (!voices.length) return null;
+    // Better voices first: neural/"natural" voices, then cloud voices, then the rest
+    const score = (v) => {
+      const n = v.name.toLowerCase();
+      let s = 0;
+      if (/natural|neural|online|premium|enhanced|erweitert/.test(n)) s += 100;
+      if (/google/.test(n)) s += 50;                                       // Chrome/Android: Google Deutsch
+      if (/anna|petra|markus|katja|conrad|amala|vicki/.test(n)) s += 30;   // common good German voices
+      if (!v.localService) s += 20;                                        // cloud voices usually sound better
+      if (/compact/.test(n)) s -= 50;                                      // iOS "compact" voices are the worst
+      if (v.lang.toLowerCase().replace('_', '-') === 'de-de') s += 10;
+      return s;
+    };
+    return voices.sort((a, b) => score(b) - score(a))[0];
+  }
+
+  if (canSpeak) {
+    const refreshVoice = () => { germanVoice = pickGermanVoice(); };
+    refreshVoice();
+    window.speechSynthesis.addEventListener('voiceschanged', refreshVoice);
+  }
+
+  // Prepare text for speech: shorten links, add pauses at line breaks
+  function speechText(raw) {
+    return raw
+      .replace(/https?:\/\/\S+/g, ' (Link) ')
+      .replace(/\n{2,}/g, '. ')
+      .replace(/\n/g, ', ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  // Split into sentence chunks: sounds more natural and avoids Chrome cutting off long texts
+  function chunkSentences(text) {
+    const parts = text.match(/[^.!?…]+[.!?…]*\s*/g) || [text];
+    const chunks = [];
+    let cur = '';
+    for (const p of parts) {
+      if ((cur + p).length > 200 && cur) { chunks.push(cur.trim()); cur = p; } else cur += p;
+    }
+    if (cur.trim()) chunks.push(cur.trim());
+    return chunks;
+  }
+
   function speak(m, btn) {
     if (speakingBtn === btn) { stopSpeaking(); return; }
     stopSpeaking();
-    const intro = m.sender === state.me.id ? '' : `${nameOf(m.sender)} schreibt: `;
-    const u = new SpeechSynthesisUtterance(intro + m.text);
-    u.lang = 'de-DE';
-    u.rate = 0.9;
-    const voice = window.speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith('de'));
-    if (voice) u.voice = voice;
-    u.onend = () => setSpeaking(btn, false);
-    u.onerror = () => setSpeaking(btn, false);
+    const intro = m.sender === state.me.id ? '' : `${nameOf(m.sender)} schreibt. `;
+    const chunks = chunkSentences(intro + speechText(m.text));
+    if (!germanVoice) germanVoice = pickGermanVoice();
     setSpeaking(btn, true);
-    window.speechSynthesis.speak(u);
+    chunks.forEach((c, i) => {
+      const u = new SpeechSynthesisUtterance(c);
+      u.lang = 'de-DE';
+      u.rate = 1;        // default tempo sounds most natural
+      u.pitch = 1;
+      if (germanVoice) u.voice = germanVoice;
+      if (i === chunks.length - 1) {
+        u.onend = () => setSpeaking(btn, false);
+      }
+      u.onerror = (e) => { if (e.error !== 'interrupted' && e.error !== 'canceled') setSpeaking(btn, false); };
+      window.speechSynthesis.speak(u);
+    });
   }
 
   /* ------------------------------------------------------------ messages */
