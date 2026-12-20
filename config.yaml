@@ -19,6 +19,11 @@ notify_cooldown_minutes: 15
 # Soll der Anfang der Nachricht in E-Mail und Push-Nachricht stehen? (false = nur "Neue Nachricht")
 notify_include_preview: true
 
+# Titel für Chats mit genau 2 Personen: Jede Person sieht den Namen der anderen,
+# z. B. sieht Tom "Chat mit Berta" und Berta "Chat mit Tom". {name} wird ersetzt.
+# Leer lassen oder auskommentieren = der Chat-Name aus "channels" wird angezeigt.
+pair_chat_title: "Chat mit {name}"
+
 # Funktionen einzeln ein- oder ausschalten
 features:
   voice_messages: true    # Sprachnachrichten aufnehmen und abspielen

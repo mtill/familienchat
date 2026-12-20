@@ -106,6 +106,10 @@ def load_config(path):
     cfg.setdefault("notify_cooldown_minutes", 15)
     # "email_include_preview" is the old name of this setting
     cfg["notify_include_preview"] = flag(cfg, "notify_include_preview", flag(cfg, "email_include_preview", True))
+    # Title of chats with exactly 2 participants, from the viewer's point of view; empty = use the channel name
+    cfg["pair_chat_title"] = str(cfg.get("pair_chat_title") or "").strip()
+    if cfg["pair_chat_title"] and "{name}" not in cfg["pair_chat_title"]:
+        raise SystemExit("config.yaml: 'pair_chat_title' must contain {name}, e.g. \"Chat mit {name}\".")
     cfg["smtp"] = section(cfg, "smtp")
     if os.environ.get("CHAT_SMTP_PASSWORD"):
         cfg["smtp"]["password"] = os.environ["CHAT_SMTP_PASSWORD"]
@@ -432,6 +436,17 @@ def receipts_for(d, uid, cid, channel):
     return out
 
 
+def channel_title(channel, viewer_id):
+    """Name of a chat as shown to one person. With 'pair_chat_title' set, a chat of exactly two people
+    is titled after the other person (Tom sees "Chat mit Berta", Berta sees "Chat mit Tom")."""
+    template = CFG["pair_chat_title"]
+    parts = channel["participants"]
+    if template and len(parts) == 2 and viewer_id in parts:
+        other = parts[1] if parts[0] == viewer_id else parts[0]
+        return template.replace("{name}", CFG["users"][other]["name"])
+    return channel["name"]
+
+
 # --------------------------------------------------------------------------- notifications (push + e-mail)
 def send_mail(to, subject, body):
     smtp = CFG["smtp"]
@@ -541,7 +556,7 @@ def notify_participants(d, cid, channel, sender_id, text, atts):
                 quote = f"\n\n    {snippet or f'({label})'}\n" if include else "\n"
                 body = (
                     f"Hallo {user['name']},\n\n"
-                    f"{sender} hat dir im Chat „{channel['name']}“ geschrieben.{quote}\n"
+                    f"{sender} hat dir im Chat „{channel_title(channel, pid)}“ geschrieben.{quote}\n"
                     f"Hier kannst du lesen und antworten:\n{CFG['base_url']}/u/{user['token']}#{cid}\n\n"
                     f"Dieser Link gehört nur dir. Bitte gib ihn nicht weiter.\n\n"
                     f"– {CFG['site_name']}\n"
@@ -749,7 +764,7 @@ def api_overview(token):
             if att:
                 kind = "voice" if att["mime"] in AUDIO_MIMES else ("image" if att["mime"] in IMAGE_MIMES else "file")
             last_info = {"sender": last["sender"], "text": last["text"][:120], "ts": last["created_at"], "attachment": kind}
-        channels.append({"id": cid, "name": ch["name"], "participants": ch["participants"], "unread": unread, "last": last_info})
+        channels.append({"id": cid, "name": channel_title(ch, uid), "participants": ch["participants"], "unread": unread, "last": last_info})
     me = CFG["users"][uid]
     feats = dict(CFG["features"], web_push=WEB_PUSH and me["push"])
     return jsonify(
