@@ -1,5 +1,5 @@
 Flask>=3.0
 PyYAML>=6.0
 pywebpush>=2.0   # only needed for features.web_push
-# optional, for production:
-# gunicorn>=21.2
+gunicorn>=21.2
+chess>=1.10      # only needed for features.chess

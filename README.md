@@ -4,6 +4,7 @@ A very simple messaging website for kids and elderly people (Flask + vanilla Jav
 
 - Private access link per person (`/u/<token>`), no password
 - Channels with 2+ participants, defined in `config.yaml`
+- Chess in chats of two (`features.chess`, needs `pip install chess`, GPL-3.0); every move is posted as a chat message and announced by push (no immediate e-mail, but included in the digest)
 - Typing, dictation (speech-to-text), voice messages, drawings, photos and files
 - "Vorlesen" button: messages are read aloud by the browser
 - "Gesendet / Zugestellt / Gelesen" under your own messages
@@ -117,6 +118,7 @@ Back up the `data/` folder.
 
 | File | Purpose |
 |---|---|
+| `chess_game.py`, `static/chess.*` | chess (tests: `python -m unittest discover tests`) |
 | `app.py` | server, API, push, e-mail, clean-up, SQLite |
 | `config.yaml` | people, channels, features, e-mail, push, clean-up |
 | `templates/app.html` | page skeleton |

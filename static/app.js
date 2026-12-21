@@ -597,12 +597,18 @@
     if (m.text) {
       const t = el('div', 'text');
       renderText(t, m.text);
+      if (m.kind === 'chess' && state.features.chess && state.others.length === 1) { // öffnet das Brett, siehe chess.js
+        bubble.classList.add('chess-move');
+        t.setAttribute('role', 'button');
+        t.tabIndex = 0;
+      }
       bubble.append(t);
     }
     m.attachments.forEach((a) => bubble.append(attachmentEl(a)));
 
     const meta = el('div', 'meta-row');
-    if (m.text && state.features.read_aloud && canSpeak) {
+    const chessMove = m.kind === 'chess'; // Schachzüge werden nicht vorgelesen
+    if (m.text && !chessMove && state.features.read_aloud && canSpeak) {
       const sp = el('button', 'speak');
       sp.type = 'button';
       sp.setAttribute('aria-pressed', 'false');
@@ -705,6 +711,12 @@
     }
   });
   els.newBtn.addEventListener('click', () => { scrollToBottom(); });
+  // Wer unten ist, bleibt unten, auch wenn Inhalte nachträglich wachsen oder das Fenster kleiner wird
+  if (window.ResizeObserver) {
+    const keepAtEnd = new ResizeObserver(() => { if (state.stick) scrollToBottom(); });
+    keepAtEnd.observe(els.messages);
+    keepAtEnd.observe(els.msgList);
+  }
 
   async function loadInitial(ch) {
     const res = await api('GET', `/channels/${ch.id}/messages`);

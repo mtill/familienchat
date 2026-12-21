@@ -45,6 +45,7 @@ features:
   drawing: true           # Zeichnen: kleine Bilder malen und senden
   read_aloud: true        # "Vorlesen"-Knopf an Nachrichten
   read_receipts: true     # "Gesendet / Zugestellt / Gelesen" unter eigenen Nachrichten
+  chess: true             # Schach in Chats mit genau 2 Personen (braucht: pip install chess)
   web_push: true          # Benachrichtigungen aufs Handy (braucht HTTPS und: pip install pywebpush)
 
 push:

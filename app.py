@@ -134,6 +134,7 @@ def load_config(path):
     cfg["features"] = {
         "voice_messages": flag(feat, "voice_messages"),
         "drawing": flag(feat, "drawing"),
+        "chess": flag(feat, "chess"),
         "read_aloud": flag(feat, "read_aloud"),
         "read_receipts": flag(feat, "read_receipts"),
         "web_push": flag(feat, "web_push"),
@@ -340,6 +341,9 @@ def init_db():
         conn.execute("ALTER TABLE reads ADD COLUMN delivered_id INTEGER NOT NULL DEFAULT 0")
     if not has_column(conn, "notified", "last_id"):
         conn.execute("ALTER TABLE notified ADD COLUMN last_id INTEGER NOT NULL DEFAULT 0")
+    if not has_column(conn, "messages", "kind"):
+        conn.execute("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
+        conn.execute("UPDATE messages SET kind='chess' WHERE text LIKE '♟ %'")  # Züge aus der ersten Version
     conn.commit()
     conn.close()
 
@@ -414,7 +418,7 @@ def serialize_messages(rows):
         for a in db().execute(q, ids).fetchall():
             by_msg.setdefault(a["message_id"], []).append(attachment_dict(a))
     return [
-        {"id": r["id"], "sender": r["sender"], "text": r["text"], "ts": r["created_at"], "attachments": by_msg.get(r["id"], [])}
+        {"id": r["id"], "sender": r["sender"], "text": r["text"], "kind": r["kind"], "ts": r["created_at"], "attachments": by_msg.get(r["id"], [])}
         for r in rows
     ]
 
@@ -1217,6 +1221,16 @@ def api_push_subscribe(token):
     )
     d.commit()
     return jsonify(ok=True)
+
+
+# --------------------------------------------------------------------------- chess
+if CFG["features"]["chess"]:
+    try:
+        import chess_game
+    except ImportError as exc:
+        log.warning("features.chess ist an, aber Schach konnte nicht geladen werden (%s). Schach ist aus.", exc)
+    else:
+        chess_game.register(app, connect, auth, channel_for, db, CFG, deliver, WEB_PUSH)
 
 
 # --------------------------------------------------------------------------- command line

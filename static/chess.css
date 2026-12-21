@@ -1,0 +1,35 @@
+#chessBtn { position: relative; }
+#chessBtn.due::after { content: ""; position: absolute; top: -.25em; right: -.25em; width: .8em; height: .8em; border-radius: 50%; background: var(--alert); border: 2px solid var(--paper); }
+@media (max-width: 479px) { #chessBtn span { display: none; } }
+
+.chess { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; background: var(--sky);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.chess-top { display: flex; align-items: center; gap: .8rem; padding: .4rem .7rem; background: var(--paper); border-bottom: 2px solid var(--line); }
+.chess-body { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 72rem; margin: 0 auto; }
+.chess-area { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; margin: .5rem; }
+.chess-board { width: min(100cqw, 100cqh); aspect-ratio: 1; container-type: inline-size; display: grid;
+  grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); outline: 3px solid var(--ink); outline-offset: -1px; }
+.chess-board button { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; color: inherit;
+  display: grid; place-items: center; font: 9.5cqw/1 "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif; touch-action: manipulation; }
+.chess-board .light { background: #EEF3E2; }
+.chess-board .dark { background: #7FA878; }
+.chess-board .last { background-image: linear-gradient(#ffd43b88, #ffd43b88); }
+.chess-board .sel { background: #FFD43B; }
+.chess-board .checked { background: #F08C8C; }
+.chess-board .dot::after { content: ""; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: #14304A88; }
+.chess-board .take { box-shadow: inset 0 0 0 .9cqw var(--blue); }
+.chess-board button:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; z-index: 1; }
+.chess-board .w { color: #fff; text-shadow: -1px 0 #14304A, 1px 0 #14304A, 0 -1px #14304A, 0 1px #14304A, 0 2px 3px #0006; }
+.chess-board .b { color: #10202F; text-shadow: 0 1px 0 #fff8; }
+.chess-side { padding: .5rem .8rem .8rem; text-align: center; display: grid; gap: .5rem; justify-items: center; align-content: center; }
+.chess-side p { margin: 0; }
+#chessStatus { font-size: 1.15rem; font-weight: 700; }
+#chessPromo { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
+@media (orientation: landscape) {
+  .chess-body { flex-direction: row; }
+  .chess-area { margin: 1rem; }
+  .chess-side { width: clamp(12rem, 28vw, 20rem); }
+}
+#chessResign { margin-left: auto; }
+.chess-move { cursor: pointer; }
+.chess-move > .text::after { content: "Schachbrett öffnen"; display: block; color: var(--blue); text-decoration: underline; font-size: .85em; }
