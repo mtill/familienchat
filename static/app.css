@@ -33,7 +33,7 @@ body {
   margin: 0;
   overflow-x: hidden;
   height: 100vh;
-  height: 100dvh;
+  height: var(--app-h, 100dvh); /* --app-h: sichtbare Höhe bei offener Tastatur, siehe app.js */
   background: var(--page);
   color: var(--ink);
   font-family: "Atkinson Hyperlegible", Verdana, "Trebuchet MS", system-ui, sans-serif;
@@ -644,3 +644,16 @@ body.plain { display: grid; place-items: center; padding: 1.5rem; height: auto; 
   .tool.mic.listening, .rec-dot { animation: none; }
   .toast { transition: none; }
 }
+
+/* offene Bildschirmtastatur (iPhone) */
+.kbd .composer { max-height: calc(var(--app-h) * .75); }
+.kbd .chat.focus-input .composer { max-height: none; }
+.kbd .composer-row { padding-bottom: .4rem; }
+.kbd #chessBtn { display: none; }
+.kbd-low .chat.focus-input .composer textarea { flex-basis: 3rem; min-height: 2.6rem; }
+.kbd-low .composer { gap: .35rem; padding-top: .4rem; }
+.kbd-low .composer-row { container-type: normal; }
+.kbd-low .composer-row .tools { display: flex; justify-content: space-between; gap: .4rem; }
+.kbd-low .composer-row .tool { flex: 1; min-height: 2.6rem; border-radius: 999px; }
+.kbd-low .tool span { display: none; }
+.kbd-low .send { min-height: 2.8rem; }

@@ -702,6 +702,24 @@
     }
   }
 
+  // Safari verkleinert die Seite nicht, wenn die Tastatur erscheint: Höhe an den sichtbaren Bereich anpassen
+  const vv = window.visualViewport;
+  if (vv) {
+    const fit = () => {
+      if (vv.scale > 1.01) return; // beim Zoomen nichts ändern
+      const root = document.documentElement;
+      const open = window.innerHeight - vv.height > 120;
+      root.classList.toggle('kbd', open);
+      root.classList.toggle('kbd-low', open && vv.height < 520);
+      if (open) {
+        root.style.setProperty('--app-h', `${Math.round(vv.height)}px`);
+        window.scrollTo(0, 0);
+      } else root.style.removeProperty('--app-h');
+    };
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+  }
+
   els.messages.addEventListener('scroll', () => {
     const m = els.messages;
     state.stick = m.scrollHeight - m.scrollTop - m.clientHeight < 100;
