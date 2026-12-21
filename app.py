@@ -878,7 +878,7 @@ def manifest(token):
         "id": f"/u/{token}", "name": name, "short_name": name[:12], "lang": "de",
         "description": "Nachrichten, Fotos und Sprachnachrichten für die Familie.",
         "start_url": f"/u/{token}", "scope": "/", "display": "standalone",
-        "background_color": "#E6F0F8", "theme_color": "#FFFFFF", "icons": icons,
+        "background_color": "#EDF2EC", "theme_color": "#FFFFFF", "icons": icons,
     }
     resp = app.response_class(json.dumps(data, ensure_ascii=False), mimetype="application/manifest+json")
     resp.headers["Cache-Control"] = "private, max-age=3600"
