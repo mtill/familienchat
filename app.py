@@ -150,6 +150,7 @@ def load_config(path):
         "delete_files_after_days": whole(cl, "delete_files_after_days", 365),
         "pending_upload_days": whole(cl, "pending_upload_days", 14),
         "draft_days": whole(cl, "draft_days", 90),
+        "max_messages_per_chat": whole(cl, "max_messages_per_chat", 0),
         "interval_hours": max(1, whole(cl, "interval_hours", 24)),
     }
 
@@ -768,6 +769,21 @@ if CFG["notify_digest_hours"] > 0:
 
 
 # --------------------------------------------------------------------------- automatic clean-up
+def trim_chat(conn, cid):
+    """Keep only the newest max_messages_per_chat messages of a chat (0 = keep all). Commits."""
+    keep = CFG["cleanup"]["max_messages_per_chat"]
+    if not CFG["cleanup"]["enabled"] or keep <= 0:
+        return 0
+    old = "SELECT id FROM messages WHERE channel=? ORDER BY id DESC LIMIT -1 OFFSET ?"
+    files = conn.execute(f"SELECT stored_name FROM attachments WHERE message_id IN ({old})", (cid, keep)).fetchall()
+    conn.execute(f"DELETE FROM attachments WHERE message_id IN ({old})", (cid, keep))
+    count = conn.execute(f"DELETE FROM messages WHERE id IN ({old})", (cid, keep)).rowcount
+    conn.commit()
+    for r in files:  # only after the commit; a file left behind is removed as orphaned later
+        (UPLOAD_DIR / r["stored_name"]).unlink(missing_ok=True)
+    return count
+
+
 def run_cleanup(force=False):
     """Delete old files. Messages stay; their files are replaced by a note in the chat."""
     cc = CFG["cleanup"]
@@ -780,6 +796,9 @@ def run_cleanup(force=False):
                 return None
         stats = {"alte_dateien": 0, "freigegeben_mb": 0.0, "nie_gesendete_uploads": 0, "verwaiste_dateien": 0, "alte_entwuerfe": 0}
         freed = 0
+
+        stats["alte_nachrichten"] = sum(
+            trim_chat(conn, r["channel"]) for r in conn.execute("SELECT DISTINCT channel FROM messages").fetchall())
 
         if cc["delete_files_after_days"] > 0:
             cutoff = now - cc["delete_files_after_days"] * 86400

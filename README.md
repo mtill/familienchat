@@ -93,6 +93,7 @@ used instead (`<input type="file" capture>`): directly if the browser has no cam
 A background job (once a day, `cleanup.interval_hours`) deletes
 - photos, files and voice messages older than `delete_files_after_days` (default 365; the text of the message stays and the chat shows a note),
 - uploads that were never sent (`pending_upload_days`), old drafts (`draft_days`) and orphaned files.
+- messages beyond the newest `max_messages_per_chat` in each chat, with their files (default 0 = keep all; applied by the scheduled cleanup, so a chat can exceed the limit until the next run).
 
 Set a value to `0` to switch that rule off, or `enabled: false` for everything. Run it manually with `python app.py cleanup`.
 

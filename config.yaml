@@ -60,6 +60,7 @@ cleanup:
   enabled: true
   delete_files_after_days: 365   # Fotos, Dateien und Sprachnachrichten löschen, die älter sind. Der Text bleibt, im Chat steht ein Hinweis.
   pending_upload_days: 14        # Hochgeladene, aber nie gesendete Dateien löschen
+  max_messages_per_chat: 0       # Pro Chat nur die neuesten X Nachrichten behalten (0 = alle). Gelöschtes ist weg!
   draft_days: 90                 # Alte Entwürfe löschen
   interval_hours: 24             # Wie oft aufgeräumt wird
 
