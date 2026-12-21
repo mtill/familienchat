@@ -8,7 +8,7 @@
 
   const els = {};
   [
-    'hello', 'homeSub', 'homeView', 'chatView', 'channelList', 'backBtn', 'title', 'subtitle',
+    'hello', 'homeSub', 'homeView', 'chatView', 'channelList', 'backBtn', 'title', 'titleAvatars', 'subtitle',
     'netBanner', 'messages', 'olderBtn', 'msgList', 'emptyNote', 'newBtn', 'composer', 'queued',
     'queuedCancel', 'chips', 'text', 'micBtn', 'micIcon', 'micLabel', 'voiceBtn', 'photoBtn', 'fileBtn',
     'sendBtn', 'sendLabel', 'draftStatus', 'photoInput', 'fileInput', 'toast', 'lightbox',
@@ -74,6 +74,15 @@
     a.style.background = p.color;
     a.setAttribute('aria-hidden', 'true');
     return a;
+  }
+
+  // overlapping circles of the given people; if there are too many, the last circle says "+n"
+  function avatarStack(ids, max, stack) {
+    stack = stack || el('span', 'avatars');
+    const shown = ids.length > max ? max - 1 : ids.length;
+    ids.slice(0, shown).forEach((p) => stack.append(avatar(p)));
+    if (ids.length > max) stack.append(el('span', 'avatar more', `+${ids.length - shown}`));
+    return stack;
   }
 
   function joinNames(names) {
@@ -212,14 +221,9 @@
     const btn = el('button', `channel${ch.unread ? ' unread' : ''}`);
     btn.type = 'button';
 
-    const stack = el('span', 'avatars');
-    // three circles on wide screens, two on phones (more room for the chat name)
+    // three circles on wide screens, two on phones (more room for the chat name); not your own circle
     const max = window.matchMedia('(max-width: 639px)').matches ? 2 : 3;
-    const others = ch.participants.filter((p) => p !== state.me.id);  // not your own circle
-    const n = others.length;
-    const shown = n > max ? max - 1 : n;
-    others.slice(0, shown).forEach((p) => stack.append(avatar(p)));
-    if (n > max) stack.append(el('span', 'avatar more', `+${n - shown}`));
+    const stack = avatarStack(ch.participants.filter((p) => p !== state.me.id), max);
 
     const body = el('span', 'channel-body');
     body.append(el('span', 'channel-name', ch.name), el('span', 'channel-last', previewText(ch)));
@@ -372,6 +376,7 @@
     els.backBtn.hidden = true;
     document.querySelector('.topbar').classList.remove('in-chat');
     els.subtitle.hidden = true;
+    els.titleAvatars.hidden = true;
     els.title.textContent = siteName;
     renderHome();
     loadOverview().catch(() => {});
@@ -392,6 +397,10 @@
     els.backBtn.hidden = false;
     document.querySelector('.topbar').classList.add('in-chat');
     els.title.textContent = ch.name;
+    // the other person's circle next to the title, only in chats of two (the title of a group already names everyone)
+    els.titleAvatars.replaceChildren();
+    avatarStack(state.others, 1, els.titleAvatars);
+    els.titleAvatars.hidden = state.others.length !== 1;
     els.subtitle.textContent = `Mit ${joinNames(state.others.map(nameOf))}`;
     els.subtitle.hidden = false;
     els.msgList.replaceChildren();

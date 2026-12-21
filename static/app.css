@@ -85,6 +85,16 @@ button { cursor: pointer; }
   background: var(--paper);
   border-bottom: 2px solid var(--line);
 }
+/* circles of the other people next to the chat title (sizes in em: the header does not grow with the text size) */
+.topbar .avatars { width: auto; }
+.topbar .avatars .avatar { width: 2.4em; height: 2.4em; font-size: 1em; border: 2px solid var(--paper); }
+.topbar .avatars .avatar.emoji { font-size: 1.35em; }
+.topbar .avatars .avatar.more { font-size: .8em; }
+.topbar .avatars .avatar + .avatar { margin-left: -.65em; }
+@media (max-width: 639px) {
+  .topbar .avatars .avatar { width: 2.1em; height: 2.1em; }
+  .topbar .avatars .avatar + .avatar { margin-left: -.6em; }
+}
 .heading { flex: 1; min-width: 0; }
 .heading h1 {
   margin: 0; font-size: 1.25rem; line-height: 1.2;
