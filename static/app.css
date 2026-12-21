@@ -169,7 +169,8 @@ button { cursor: pointer; }
 .channel .icon { color: var(--ink-soft); }
 
 .avatars { display: flex; flex: none; }
-@media (min-width: 640px) { .avatars { width: 6.4rem; } }
+/* fixed width keeps all titles aligned; circles sit at the right, next to the title (also with only one circle) */
+@media (min-width: 640px) { .avatars { width: 6.4rem; justify-content: flex-end; } }
 @media (max-width: 639px) {
   /* name next to the circles, the preview line gets the whole width below */
   .channel {
