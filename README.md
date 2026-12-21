@@ -9,7 +9,7 @@ A very simple messaging website for kids and elderly people (Flask + vanilla Jav
 - "Gesendet / Zugestellt / Gelesen" under your own messages
 - Web app: can be put on the home screen like an app; push notifications on the phone
 - Drafts survive interrupted connections (browser *and* server); failed sends are retried automatically and never duplicated
-- E-mail notification for new messages (with a cool-down)
+- E-mail notification for new messages (with a cool-down, or as one summary e-mail every N hours for all chats)
 - Old files are deleted automatically
 - Everything is stored on the server: SQLite database + uploaded files in `data/`
 
@@ -36,7 +36,19 @@ features:
   web_push: true         # push notifications (needs HTTPS and pywebpush)
 ```
 
-Per person: `notify: false` (no e-mails), `push: false` (no push), empty `email` (no e-mails).
+Per person: `notify: false` (no e-mails), `push: false` (no push), empty `email` (no e-mails), `emoji: "👵"` (shown in the avatar circle instead of the initial), `color` (colour of the circle).
+
+### E-mail digest
+
+By default a person gets one e-mail per chat (`notify_cooldown_minutes`). With `notify_digest_hours: N` (> 0) each person gets **at most one e-mail every N hours, for all chats together**:
+
+- the first unread message starts a timer of N hours;
+- when it runs out, one e-mail lists every chat that still has unread messages (count, who wrote, and the latest message if `notify_include_preview` is on);
+- messages read in the meantime are left out; if everything was read, no e-mail is sent;
+- with `push.skip_email_when_push: true`, messages that reached a device by push are left out as well;
+- the next timer starts with the next unread message, so two e-mails are always at least N hours apart.
+
+Messages sent before the digest was switched on are ignored. `python app.py digest` sends pending digests right away (for testing). The background check runs every minute and is safe with several gunicorn workers.
 
 ## Small screens
 

@@ -70,7 +70,7 @@
 
   function avatar(personId) {
     const p = state.people[personId] || { name: '?', color: '#46607A' };
-    const a = el('span', 'avatar', (p.name.trim()[0] || '?').toUpperCase());
+    const a = el('span', p.emoji ? 'avatar emoji' : 'avatar', p.emoji || (p.name.trim()[0] || '?').toUpperCase());
     a.style.background = p.color;
     a.setAttribute('aria-hidden', 'true');
     return a;
@@ -215,9 +215,10 @@
     const stack = el('span', 'avatars');
     // three circles on wide screens, two on phones (more room for the chat name)
     const max = window.matchMedia('(max-width: 639px)').matches ? 2 : 3;
-    const n = ch.participants.length;
+    const others = ch.participants.filter((p) => p !== state.me.id);  // not your own circle
+    const n = others.length;
     const shown = n > max ? max - 1 : n;
-    ch.participants.slice(0, shown).forEach((p) => stack.append(avatar(p)));
+    others.slice(0, shown).forEach((p) => stack.append(avatar(p)));
     if (n > max) stack.append(el('span', 'avatar more', `+${n - shown}`));
 
     const body = el('span', 'channel-body');

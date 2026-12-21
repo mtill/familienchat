@@ -5,6 +5,7 @@ Run (development):   python app.py
 Print access links:  python app.py links
 New random token:    python app.py token
 Clean up now:        python app.py cleanup      (also runs automatically in the background)
+Send digests now:    python app.py digest       (only with notify_digest_hours > 0; normally runs in the background)
 Production:          gunicorn -w 2 -b 127.0.0.1:8000 app:app   (behind an HTTPS reverse proxy)
 """
 import base64
@@ -104,6 +105,15 @@ def load_config(path):
     cfg.setdefault("data_dir", "data")
     cfg.setdefault("max_upload_mb", 25)
     cfg.setdefault("notify_cooldown_minutes", 15)
+    # E-mail digest: 0 = off (one e-mail per chat, see notify_cooldown_minutes), otherwise at most one
+    # e-mail per person every N hours that summarises all chats (fractions like 0.5 are fine).
+    try:
+        digest_hours = float(cfg.get("notify_digest_hours") or 0)
+    except (TypeError, ValueError):
+        raise SystemExit("config.yaml: 'notify_digest_hours' must be a number.")
+    if digest_hours < 0:
+        raise SystemExit("config.yaml: 'notify_digest_hours' must not be negative.")
+    cfg["notify_digest_hours"] = digest_hours
     # "email_include_preview" is the old name of this setting
     cfg["notify_include_preview"] = flag(cfg, "notify_include_preview", flag(cfg, "email_include_preview", True))
     # Automatic chat titles from the viewer's point of view. They are ON by default (key missing);
@@ -167,6 +177,10 @@ def load_config(path):
         u["notify"] = flag(u, "notify")  # notify: false switches e-mails off for this user
         u["push"] = flag(u, "push")      # push: false switches push messages off for this user
         u.setdefault("color", AVATAR_COLORS[i % len(AVATAR_COLORS)])
+        # optional emoji shown in the avatar circle instead of the first letter of the name
+        u["emoji"] = str(u.get("emoji") or "").strip()
+        if len(u["emoji"]) > 16:
+            raise SystemExit(f"config.yaml: 'emoji' of user '{uid}' should be a single emoji.")
 
     channels = section(cfg, "channels")
     if not channels:
@@ -279,10 +293,12 @@ CREATE TABLE IF NOT EXISTS reads (
     PRIMARY KEY (user, channel)
 );
 
+-- sent_at = last e-mail for this chat, last_id = messages up to here are dealt with (mailed in a digest, or pushed)
 CREATE TABLE IF NOT EXISTS notified (
     user    TEXT NOT NULL,
     channel TEXT NOT NULL,
     sent_at INTEGER NOT NULL,
+    last_id INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user, channel)
 );
 
@@ -322,6 +338,8 @@ def init_db():
         conn.execute("ALTER TABLE attachments ADD COLUMN deleted_at INTEGER")
     if not has_column(conn, "reads", "delivered_id"):
         conn.execute("ALTER TABLE reads ADD COLUMN delivered_id INTEGER NOT NULL DEFAULT 0")
+    if not has_column(conn, "notified", "last_id"):
+        conn.execute("ALTER TABLE notified ADD COLUMN last_id INTEGER NOT NULL DEFAULT 0")
     conn.commit()
     conn.close()
 
@@ -517,7 +535,9 @@ def push_to_user(uid, payload):
     return accepted
 
 
-def deliver(uid, push_payload, mail):
+def deliver(uid, push_payload, mail, handled=None):
+    """handled = (channel, message id): in digest mode, a message that reached a device by push
+    is left out of the digest e-mail (if push.skip_email_when_push is on)."""
     pushed = 0
     if push_payload:
         try:
@@ -527,11 +547,27 @@ def deliver(uid, push_payload, mail):
     # e-mail only if no device could be reached by push (unless configured otherwise)
     if mail and not (pushed and CFG["push"]["skip_email_when_push"]):
         send_mail(*mail)
+    if handled and pushed and CFG["push"]["skip_email_when_push"]:
+        try:
+            conn = connect()
+            try:
+                conn.execute(
+                    "INSERT INTO notified(user, channel, sent_at, last_id) VALUES (?,?,0,?) "
+                    "ON CONFLICT(user, channel) DO UPDATE SET last_id=MAX(notified.last_id, excluded.last_id)",
+                    (uid, handled[0], handled[1]),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:
+            log.exception("Digest: Push-Zustellung konnte nicht vermerkt werden")
 
 
-def notify_participants(d, cid, channel, sender_id, text, atts):
-    """Push goes out for every message. E-mail is rate limited per chat (see notify_cooldown_minutes)."""
+def notify_participants(d, cid, channel, sender_id, text, atts, mid=None):
+    """Push goes out for every message. E-mail is rate limited per chat (see notify_cooldown_minutes),
+    or, with notify_digest_hours > 0, collected into one summary e-mail (see run_digest)."""
     now = int(time.time())
+    digest = CFG["notify_digest_hours"] > 0
     cooldown = int(CFG["notify_cooldown_minutes"]) * 60
     include = CFG["notify_include_preview"]
     sender = CFG["users"][sender_id]["name"]
@@ -557,7 +593,7 @@ def notify_participants(d, cid, channel, sender_id, text, atts):
             }
 
         mail = None
-        if user["email"] and user["notify"]:
+        if user["email"] and user["notify"] and not digest:
             n = d.execute("SELECT sent_at FROM notified WHERE user=? AND channel=?", (pid, cid)).fetchone()
             r = d.execute("SELECT updated_at FROM reads WHERE user=? AND channel=?", (pid, cid)).fetchone()
             last_read = r["updated_at"] if r else 0
@@ -578,10 +614,153 @@ def notify_participants(d, cid, channel, sender_id, text, atts):
                 mail = (user["email"], f"Neue Nachricht von {sender}", body)
 
         if push_payload or mail:
-            jobs.append((pid, push_payload, mail))
+            handled = (cid, mid) if digest and mid else None
+            jobs.append((pid, push_payload, mail, handled))
     d.commit()
-    for pid, push_payload, mail in jobs:
-        threading.Thread(target=deliver, args=(pid, push_payload, mail), daemon=True).start()
+    for pid, push_payload, mail, handled in jobs:
+        threading.Thread(target=deliver, args=(pid, push_payload, mail, handled), daemon=True).start()
+
+
+# --------------------------------------------------------------------------- e-mail digest
+def plural_messages(n):
+    return "1 neue Nachricht" if n == 1 else f"{n} neue Nachrichten"
+
+
+def join_names(names):
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " und " + names[-1]
+
+
+def digest_pending(conn, uid, since):
+    """Messages this person has not read and not yet been told about by e-mail (or push),
+    as {channel id: [message dicts]}. Only messages from other people, sent since the digest was switched on."""
+    out = {}
+    for cid, ch in CFG["channels"].items():
+        if uid not in ch["participants"]:
+            continue
+        floor = max(
+            (conn.execute("SELECT last_id FROM reads WHERE user=? AND channel=?", (uid, cid)).fetchone() or {"last_id": 0})["last_id"],
+            (conn.execute("SELECT last_id FROM notified WHERE user=? AND channel=?", (uid, cid)).fetchone() or {"last_id": 0})["last_id"],
+        )
+        rows = conn.execute(
+            "SELECT id, sender, text, created_at FROM messages WHERE channel=? AND id>? AND sender!=? AND created_at>=? ORDER BY id",
+            (cid, floor, uid, since),
+        ).fetchall()
+        if not rows:
+            continue
+        msgs = [dict(r) for r in rows]
+        last = msgs[-1]
+        last["label"] = attachment_label(conn.execute("SELECT mime FROM attachments WHERE message_id=? ORDER BY created_at, rowid", (last["id"],)).fetchall())
+        out[cid] = msgs
+    return out
+
+
+def digest_mail(uid, pending):
+    user = CFG["users"][uid]
+    total = sum(len(m) for m in pending.values())
+    include = CFG["notify_include_preview"]
+    parts = []
+    # chats with the newest message first
+    for cid, msgs in sorted(pending.items(), key=lambda kv: -kv[1][-1]["id"]):
+        senders = list(dict.fromkeys(CFG["users"][m["sender"]]["name"] for m in msgs if m["sender"] in CFG["users"]))
+        head = f"{channel_title(CFG['channels'][cid], uid)}: {plural_messages(len(msgs))}"
+        if senders:
+            head += f" von {join_names(senders)}"
+        part = head
+        if include:
+            last = msgs[-1]
+            text = last["text"]
+            snippet = (text[:140] + "…") if len(text) > 140 else text
+            who = CFG["users"].get(last["sender"], {}).get("name", "")
+            part += f"\n    {who}: {snippet or '(' + last['label'] + ')'}"
+        parts.append(part)
+    link = f"{CFG['base_url']}/u/{user['token']}" + (f"#{next(iter(pending))}" if len(pending) == 1 else "")
+    body = (
+        f"Hallo {user['name']},\n\n"
+        f"für dich gibt es {plural_messages(total)}:\n\n"
+        + "\n\n".join(parts)
+        + f"\n\nHier kannst du lesen und antworten:\n{link}\n\n"
+        f"Dieser Link gehört nur dir. Bitte gib ihn nicht weiter.\n\n"
+        f"– {CFG['site_name']}\n"
+    )
+    if total == 1:
+        only = next(iter(pending.values()))[0]
+        subject = f"Neue Nachricht von {CFG['users'].get(only['sender'], {}).get('name', CFG['site_name'])}"
+    else:
+        subject = f"{total} neue Nachrichten – {CFG['site_name']}"
+    return user["email"], subject, body
+
+
+def run_digest(force=False):
+    """Send each person one summary e-mail once their oldest unnoticed message is notify_digest_hours old.
+    That guarantees at least that many hours between two e-mails. force=True ignores the waiting time.
+    Messages are claimed in the database before sending, so several workers never send twice."""
+    hours = CFG["notify_digest_hours"]
+    if hours <= 0:
+        return 0
+    now = int(time.time())
+    sent = 0
+    conn = connect()
+    conn.isolation_level = None  # explicit transactions
+    try:
+        conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('digest_start', ?)", (str(now),))
+        since = int(conn.execute("SELECT value FROM meta WHERE key='digest_start'").fetchone()["value"])
+        for uid, user in CFG["users"].items():
+            if not (user["email"] and user["notify"]):
+                continue
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                pending = digest_pending(conn, uid, since)
+                oldest = min((m["created_at"] for msgs in pending.values() for m in msgs), default=None)
+                if oldest is None or (not force and now - oldest < hours * 3600):
+                    conn.execute("ROLLBACK")
+                    continue
+                for cid, msgs in pending.items():
+                    conn.execute(
+                        "INSERT INTO notified(user, channel, sent_at, last_id) VALUES (?,?,?,?) "
+                        "ON CONFLICT(user, channel) DO UPDATE SET sent_at=excluded.sent_at, "
+                        "last_id=MAX(notified.last_id, excluded.last_id)",
+                        (uid, cid, now, msgs[-1]["id"]),
+                    )
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+            send_mail(*digest_mail(uid, pending))
+            sent += 1
+    finally:
+        conn.close()
+    return sent
+
+
+def digest_loop():
+    time.sleep(20)
+    while True:
+        try:
+            run_digest()
+        except Exception:
+            log.exception("E-Mail-Zusammenfassung fehlgeschlagen")
+        time.sleep(60)
+
+
+def _digest_start(on):
+    """Remember when the digest was switched on (older messages are never summarised); forget it when off."""
+    conn = connect()
+    try:
+        if on:
+            conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('digest_start', ?)", (str(int(time.time())),))
+        else:
+            conn.execute("DELETE FROM meta WHERE key='digest_start'")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+try:
+    _digest_start(CFG["notify_digest_hours"] > 0)
+except Exception:
+    log.exception("Digest-Startzeitpunkt konnte nicht gespeichert werden")
+if CFG["notify_digest_hours"] > 0:
+    threading.Thread(target=digest_loop, daemon=True, name="digest").start()
 
 
 # --------------------------------------------------------------------------- automatic clean-up
@@ -764,7 +943,7 @@ def api_overview(token):
         if uid not in ch["participants"]:
             continue
         for p in ch["participants"]:
-            people[p] = {"name": CFG["users"][p]["name"], "color": CFG["users"][p]["color"]}
+            people[p] = {"name": CFG["users"][p]["name"], "color": CFG["users"][p]["color"], "emoji": CFG["users"][p]["emoji"]}
         read = d.execute("SELECT last_id FROM reads WHERE user=? AND channel=?", (uid, cid)).fetchone()
         last_read = read["last_id"] if read else 0
         unread = d.execute(
@@ -782,7 +961,7 @@ def api_overview(token):
     me = CFG["users"][uid]
     feats = dict(CFG["features"], web_push=WEB_PUSH and me["push"])
     return jsonify(
-        me={"id": uid, "name": me["name"], "color": me["color"]}, people=people, channels=channels,
+        me={"id": uid, "name": me["name"], "color": me["color"], "emoji": me["emoji"]}, people=people, channels=channels,
         features=feats, max_upload_mb=CFG["max_upload_mb"],
     )
 
@@ -866,7 +1045,7 @@ def api_send(token, cid):
         (uid, cid, mid, now, mid),
     )
     d.commit()
-    notify_participants(d, cid, channel, uid, text, atts)
+    notify_participants(d, cid, channel, uid, text, atts, mid)
     row = d.execute("SELECT * FROM messages WHERE id=?", (mid,)).fetchone()
     return jsonify(message=serialize_messages([row])[0]), 201
 
@@ -1054,5 +1233,9 @@ if __name__ == "__main__":
         print(secrets.token_urlsafe(24))
     elif cmd == "cleanup":
         print(locked_cleanup(force=True))
+    elif cmd == "digest":
+        if CFG["notify_digest_hours"] <= 0:
+            raise SystemExit("notify_digest_hours is 0 in config.yaml (digest is off).")
+        print(f"{run_digest(force=True)} e-mail(s) sent")
     else:
         app.run(host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 5000)), threaded=True)

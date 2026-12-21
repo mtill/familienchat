@@ -194,6 +194,8 @@ button { cursor: pointer; }
   user-select: none;
 }
 .avatar.more { background: var(--ink-soft); font-size: .85rem; }
+.avatar.emoji { font-size: 1.45rem; line-height: 1; }
+.msg .avatar.emoji { font-size: 1.3rem; }
 
 /* ---------- Chat ---------- */
 .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }

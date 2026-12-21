@@ -14,7 +14,15 @@ max_upload_mb: 25
 
 # Nach einer E-Mail gibt es für denselben Chat frühestens nach dieser Zeit eine weitere,
 # solange die Person den Chat nicht geöffnet hat
+# (gilt nur, wenn notify_digest_hours unten 0 ist)
 notify_cooldown_minutes: 15
+
+# Sammel-E-Mail: höchstens eine E-Mail pro Person alle so viele Stunden, für ALLE Chats zusammen.
+# Die erste ungelesene Nachricht startet die Wartezeit; danach kommt eine E-Mail mit allen Chats,
+# in denen noch etwas ungelesen ist (nichts, wenn alles inzwischen gelesen wurde).
+# 0 = aus (dann gilt notify_cooldown_minutes, eine E-Mail pro Chat). Auch 0.5 oder 6 usw. möglich.
+# Ist push.skip_email_when_push an, kommen Nachrichten, die per Push angekommen sind, nicht in die E-Mail.
+notify_digest_hours: 0
 
 # Soll der Anfang der Nachricht in E-Mail und Push-Nachricht stehen? (false = nur "Neue Nachricht")
 notify_include_preview: true
@@ -69,14 +77,17 @@ smtp:
 # Optional pro Person: "notify: false" schaltet die E-Mail-Benachrichtigung aus
 # (ohne Angabe oder mit "notify: true" ist sie an, sofern eine E-Mail-Adresse eingetragen ist).
 # Ebenso "push: false" für Push-Nachrichten aufs Handy.
+# Optional pro Person: "emoji" (z. B. "👵") steht im Kreis statt des Anfangsbuchstabens; "color" ist die Farbe des Kreises.
 # Neuen Token erzeugen:  python app.py token      Alle Links anzeigen:  python app.py links
 users:
   oma:
     name: "Oma Ingrid"
+    emoji: "👵"
     email: "oma@example.org"
     token: "nW8I56G6DWEeuoc3BuabytkT9JmKb8Sz"
   opa:
     name: "Opa Karl"
+    emoji: "👴"
     email: "opa@example.org"
     notify: false      # Opa bekommt keine E-Mails, nutzt den Chat aber weiter
     token: "4sVRz5VX8Wy4CV5RzHzg0pZpFTGiKdX4"
