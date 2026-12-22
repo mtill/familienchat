@@ -21,6 +21,7 @@ import sqlite3
 import ssl
 import sys
 import threading
+import unicodedata
 import time
 import uuid
 from email.message import EmailMessage
@@ -228,7 +229,8 @@ def load_config(path):
                 raise SystemExit(f"config.yaml: the chat id '{cid}' made from groups is already used by a channel.")
             channels[cid] = {"participants": [a, b], "name": f"{users[a]['name']} & {users[b]['name']}", "title": ""}
     if not channels:
-        raise SystemExit("config.yaml: no chats. Add 'channels' or give users a 'groups' list.")
+        # not fatal: exiting here makes gunicorn / a restart policy respawn the process in an endless loop
+        log.warning("config.yaml: no chats. Add 'channels' or give users a 'groups' list.")
 
     data_dir = Path(cfg["data_dir"])
     if not data_dir.is_absolute():
@@ -995,6 +997,13 @@ def api_overview(token):
                 kind = "voice" if att["mime"] in AUDIO_MIMES else ("image" if att["mime"] in IMAGE_MIMES else "file")
             last_info = {"sender": last["sender"], "text": last["text"][:120], "ts": last["created_at"], "attachment": kind}
         channels.append({"id": cid, "name": channel_title(ch, uid), "participants": ch["participants"], "unread": unread, "last": last_info})
+    # group chats first (config order), then all 1:1 chats by the title this user sees (Ä sorts like A)
+    def order(c):
+        if len(c["participants"]) != 2:
+            return (0, "")
+        return (1, unicodedata.normalize("NFKD", c["name"].casefold()))
+
+    channels.sort(key=order)  # stable, so group chats keep their order
     me = CFG["users"][uid]
     feats = dict(CFG["features"], web_push=WEB_PUSH and me["push"])
     return jsonify(
@@ -1286,3 +1295,5 @@ if __name__ == "__main__":
         print(f"{run_digest(force=True)} e-mail(s) sent")
     else:
         app.run(host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 5000)), threaded=True)
+
+
