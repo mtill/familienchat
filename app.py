@@ -239,7 +239,12 @@ def load_config(path):
     return cfg
 
 
-CFG = load_config(CONFIG_PATH)
+try:
+    CFG = load_config(CONFIG_PATH)
+except SystemExit as exc:
+    # exit code 4 makes gunicorn stop as a whole; with 1 it restarts the worker again and again (100% CPU)
+    print(exc, file=sys.stderr, flush=True)
+    raise SystemExit(4) from None
 DATA_DIR = CFG["data_dir"]
 UPLOAD_DIR = DATA_DIR / "uploads"
 DB_PATH = DATA_DIR / "chat.sqlite3"
@@ -1295,6 +1300,5 @@ if __name__ == "__main__":
         print(f"{run_digest(force=True)} e-mail(s) sent")
     else:
         app.run(host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 5000)), threaded=True)
-
 
 
