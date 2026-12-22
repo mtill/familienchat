@@ -115,8 +115,7 @@ def load_config(path):
     if digest_hours < 0:
         raise SystemExit("config.yaml: 'notify_digest_hours' must not be negative.")
     cfg["notify_digest_hours"] = digest_hours
-    # "email_include_preview" is the old name of this setting
-    cfg["notify_include_preview"] = flag(cfg, "notify_include_preview", flag(cfg, "email_include_preview", True))
+    cfg["notify_include_preview"] = flag(cfg, "notify_include_preview", True)
     # Automatic chat titles from the viewer's point of view. They are ON by default (key missing);
     # an empty value switches the rule off, and a channel can set its own fixed "title".
     def title_template(key, default, placeholder):
@@ -284,6 +283,7 @@ CREATE TABLE IF NOT EXISTS messages (
     channel    TEXT    NOT NULL,
     sender     TEXT    NOT NULL,
     text       TEXT    NOT NULL DEFAULT '',
+    kind       TEXT    NOT NULL DEFAULT '',  -- 'chess' = chess move
     client_id  TEXT,
     created_at INTEGER NOT NULL
 );
@@ -355,24 +355,10 @@ def connect():
     return conn
 
 
-def has_column(conn, table, column):
-    return any(r["name"] == column for r in conn.execute(f"PRAGMA table_info({table})"))
-
-
 def init_db():
     conn = connect()
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
-    # databases created by an older version
-    if not has_column(conn, "attachments", "deleted_at"):
-        conn.execute("ALTER TABLE attachments ADD COLUMN deleted_at INTEGER")
-    if not has_column(conn, "reads", "delivered_id"):
-        conn.execute("ALTER TABLE reads ADD COLUMN delivered_id INTEGER NOT NULL DEFAULT 0")
-    if not has_column(conn, "notified", "last_id"):
-        conn.execute("ALTER TABLE notified ADD COLUMN last_id INTEGER NOT NULL DEFAULT 0")
-    if not has_column(conn, "messages", "kind"):
-        conn.execute("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
-        conn.execute("UPDATE messages SET kind='chess' WHERE text LIKE '♟ %'")  # Züge aus der ersten Version
     conn.commit()
     conn.close()
 
