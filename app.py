@@ -24,6 +24,7 @@ import threading
 import time
 import uuid
 from email.message import EmailMessage
+from itertools import combinations
 from pathlib import Path
 
 import yaml
@@ -183,10 +184,17 @@ def load_config(path):
         u["emoji"] = str(u.get("emoji") or "").strip()
         if len(u["emoji"]) > 16:
             raise SystemExit(f"config.yaml: 'emoji' of user '{uid}' should be a single emoji.")
+        # optional "groups": everyone in a group gets a 1:1 chat with every other member
+        raw = u.get("groups") or []
+        raw = [raw] if isinstance(raw, str) else raw
+        if not isinstance(raw, list):
+            raise SystemExit(f"config.yaml: 'groups' of user '{uid}' must be a list, e.g. groups: [familie].")
+        u["groups"] = list(dict.fromkeys(str(g).strip() for g in raw))
+        for g in u["groups"]:
+            if not ID_RE.match(g):
+                raise SystemExit(f"config.yaml: group '{g}' of user '{uid}' may only contain letters, digits, - and _.")
 
-    channels = section(cfg, "channels")
-    if not channels:
-        raise SystemExit("config.yaml: 'channels' is missing or empty.")
+    channels = cfg["channels"] = section(cfg, "channels")
     for cid, c in channels.items():
         if not ID_RE.match(str(cid)):
             raise SystemExit(f"config.yaml: channel id '{cid}' may only contain letters, digits, - and _.")
@@ -202,6 +210,26 @@ def load_config(path):
         c["participants"] = parts
         c.setdefault("name", cid)
         c["title"] = str(c.get("title") or "").strip()  # optional fixed title for everyone, overrides the automatic one
+
+    # 1:1 chats from groups. A pair that already has its own 2-person channel keeps that one (history!).
+    members = {}
+    for uid, u in users.items():
+        for g in u["groups"]:
+            members.setdefault(g, []).append(uid)
+    have = {frozenset(c["participants"]) for c in channels.values() if len(c["participants"]) == 2}
+    for g, ids in members.items():
+        if len(ids) < 2:
+            log.warning("config.yaml: group '%s' has only one member (%s), so it creates no chats.", g, ids[0])
+        for a, b in combinations(sorted(ids), 2):
+            if frozenset((a, b)) in have:
+                continue
+            have.add(frozenset((a, b)))
+            cid = f"dm_{a}_{b}"
+            if cid in channels:
+                raise SystemExit(f"config.yaml: the chat id '{cid}' made from groups is already used by a channel.")
+            channels[cid] = {"participants": [a, b], "name": f"{users[a]['name']} & {users[b]['name']}", "title": ""}
+    if not channels:
+        raise SystemExit("config.yaml: no chats. Add 'channels' or give users a 'groups' list.")
 
     data_dir = Path(cfg["data_dir"])
     if not data_dir.is_absolute():

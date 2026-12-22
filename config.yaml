@@ -81,6 +81,10 @@ smtp:
 # Ebenso "push: false" für Push-Nachrichten aufs Handy.
 # Optional pro Person: "emoji" (z. B. "👵") steht im Kreis statt des Anfangsbuchstabens; "color" ist die Farbe des Kreises.
 # Neuen Token erzeugen:  python app.py token      Alle Links anzeigen:  python app.py links
+# Optional pro Person: "groups: [familie, kinder]". Alle Mitglieder einer Gruppe bekommen automatisch
+# einen Einzelchat miteinander (bei N Mitgliedern N*(N-1)/2 Chats). Gibt es für zwei Personen schon einen
+# eigenen Chat mit genau diesen beiden unter "channels", bleibt dieser (mit seinem Verlauf) bestehen.
+# Wer aus einer Gruppe entfernt wird, sieht den Chat nicht mehr; die Nachrichten bleiben gespeichert.
 users:
   oma:
     name: "Oma Ingrid"
