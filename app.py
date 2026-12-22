@@ -997,11 +997,11 @@ def api_overview(token):
                 kind = "voice" if att["mime"] in AUDIO_MIMES else ("image" if att["mime"] in IMAGE_MIMES else "file")
             last_info = {"sender": last["sender"], "text": last["text"][:120], "ts": last["created_at"], "attachment": kind}
         channels.append({"id": cid, "name": channel_title(ch, uid), "participants": ch["participants"], "unread": unread, "last": last_info})
-    # group chats first (config order), then all 1:1 chats by the title this user sees (Ä sorts like A)
+    # unread chats on top; within unread and read: group chats first (config order), then all 1:1 chats by the title this user sees (Ä sorts like A)
     def order(c):
         if len(c["participants"]) != 2:
-            return (0, "")
-        return (1, unicodedata.normalize("NFKD", c["name"].casefold()))
+            return (not c["unread"], 0, "")
+        return (not c["unread"], 1, unicodedata.normalize("NFKD", c["name"].casefold()))
 
     channels.sort(key=order)  # stable, so group chats keep their order
     me = CFG["users"][uid]
@@ -1295,5 +1295,6 @@ if __name__ == "__main__":
         print(f"{run_digest(force=True)} e-mail(s) sent")
     else:
         app.run(host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 5000)), threaded=True)
+
 
 
